@@ -739,6 +739,8 @@ ul.list li {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 22px 20px;
+  align-items: start;
+  grid-auto-flow: dense;
 }
 .analytics-grid.kpi-grid .tile {
   min-height: 0;
@@ -906,14 +908,16 @@ ul.list li {
   min-height: 300px;
 }
 .tile {
-  min-height: 180px;
+  min-height: 0;
+  height: auto;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-start;
 }
 .tile.wide {
   grid-column: span 2;
-  min-height: 300px;
+  min-height: 0;
+  height: auto;
 }
 .muted {
   color: var(--muted);
@@ -942,6 +946,50 @@ ul.list li {
 .no-data {
   text-align: center;
   padding: 30px;
+}
+.loza-card {
+  position: relative;
+}
+.loza-visual {
+  margin-top: 10px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+}
+.loza-visual img {
+  max-width: 240px;
+  width: 100%;
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.25));
+  transition: transform 300ms ease, opacity 300ms ease;
+}
+.fade-swap {
+  transition: opacity 350ms ease, transform 350ms ease;
+}
+.fade-in {
+  opacity: 1;
+  transform: scale(1);
+}
+.fade-out {
+  opacity: 0;
+  transform: scale(0.98);
+}
+.loza-visual img:hover {
+  transform: translateY(-2px) scale(1.01);
+}
+.loza-slider {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+.loza-slider input[type="range"] {
+  accent-color: var(--accent);
 }
 .small {
   font-size: 13px;

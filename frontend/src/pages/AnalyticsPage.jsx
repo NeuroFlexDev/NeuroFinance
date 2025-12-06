@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Area,
   AreaChart,
@@ -15,6 +15,10 @@ import {
   YAxis,
   Cell,
 } from "recharts";
+import state1 from "../assets/loza/состояние 1.svg";
+import state2 from "../assets/loza/состояние 2.svg";
+import state3 from "../assets/loza/состояние 3.svg";
+import state4 from "../assets/loza/состояние 4.svg";
 
 export default function AnalyticsPage({ data, forecast }) {
   const [filterCategory, setFilterCategory] = useState("Все");
@@ -23,6 +27,8 @@ export default function AnalyticsPage({ data, forecast }) {
   const [chartType, setChartType] = useState("line");
   const alerts = data.alerts || [];
   const forecastPoints = Array.isArray(forecast?.points) ? forecast.points : forecast || [];
+  const lozaStates = [state1, state2, state3, state4];
+  const [fadeKey, setFadeKey] = useState(0);
 
   const categoryOptions = useMemo(
     () => ["Все", ...new Set(data.by_category.map((c) => c.category))],
@@ -102,6 +108,29 @@ export default function AnalyticsPage({ data, forecast }) {
     const last = forecastSeries[forecastSeries.length - 1].forecast ?? 0;
     return last - first;
   }, [forecastSeries]);
+
+  const computedLozaIndex = useMemo(() => {
+    if (bufferMonths === null || bufferMonths === undefined) return 1;
+    if (bufferMonths >= 6) return 0;
+    if (bufferMonths >= 3) return 1;
+    if (bufferMonths >= 1) return 2;
+    return 3;
+  }, [bufferMonths]);
+
+  const [lozaIndex, setLozaIndex] = useState(0);
+  const [lozaFade, setLozaFade] = useState(false);
+
+  const changeLoza = (idx) => {
+    setLozaFade(true);
+    setTimeout(() => {
+      setLozaIndex(idx);
+      setLozaFade(false);
+    }, 200);
+  };
+
+  useEffect(() => {
+    changeLoza(computedLozaIndex);
+  }, [computedLozaIndex]);
 
   const horizonSnap = useMemo(() => {
     const byDate = {};
@@ -259,7 +288,7 @@ export default function AnalyticsPage({ data, forecast }) {
           </div>
         </div>
 
-        <div className="card gradient tile">
+        <div className="card gradient tile loza-card">
           <h3>
             <span className="icon-badge">B</span>
             Подушка и устойчивость
@@ -284,6 +313,25 @@ export default function AnalyticsPage({ data, forecast }) {
             <div>
               <div className="muted">Рекомендация</div>
               <strong>{bufferMonths < 3 ? "Увеличить резерв" : "OK"}</strong>
+            </div>
+          </div>
+          <div className="loza-visual">
+            <img
+              className={`fade-swap ${lozaFade ? "fade-out" : "fade-in"}`}
+              src={lozaStates[lozaIndex]}
+              alt="Состояние бюджета"
+            />
+            <div className="muted small">Визуал состояния: чем суше лоза, тем хуже подушка.</div>
+            <div className="loza-slider">
+              <label className="muted">Посмотреть другие состояния</label>
+              <input
+                type="range"
+                min={0}
+                max={lozaStates.length - 1}
+                value={lozaIndex}
+                onChange={(e) => setLozaIndex(Number(e.target.value))}
+              />
+              <div className="muted small">Текущее: {lozaIndex + 1}/{lozaStates.length}</div>
             </div>
           </div>
         </div>
