@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import * as api from "./api/client";
+import { setAuthToken, register as apiRegister } from "./api/client";
 import { api as mockApi } from "./api/mock";
 import TransactionsPage from "./pages/TransactionsPage";
 import AnalyticsPage from "./pages/AnalyticsPage";
@@ -29,6 +30,43 @@ export default function App() {
   const [forecast, setForecast] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [showAlerts, setShowAlerts] = useState(false);
+  const [authToken, setAuth] = useState(localStorage.getItem("auth_basic") || "");
+  const [authUser, setAuthUser] = useState(localStorage.getItem("auth_user") || "");
+  const [authError, setAuthError] = useState("");
+  const [authLoading, setAuthLoading] = useState(false);
+
+  const handleLogin = async (user, pass) => {
+    setAuthLoading(true);
+    const token = btoa(`${user}:${pass}`);
+    try {
+      setAuthToken(token);
+      // пробуем дернуть защищённый эндпоинт
+      await api.fetchAnalytics();
+      localStorage.setItem("auth_basic", token);
+      localStorage.setItem("auth_user", user);
+      setAuth(token);
+      setAuthUser(user);
+      setAuthError("");
+    } catch (e) {
+      setAuthToken(null);
+      localStorage.removeItem("auth_basic");
+      localStorage.removeItem("auth_user");
+      setAuth("");
+      setAuthUser("");
+      setAuthError("Неверный логин или пароль");
+      throw e;
+    } finally {
+      setTimeout(() => setAuthLoading(false), 400); // чуть длиннее, чтобы увидеть спиннер
+    }
+  };
+
+  const handleLogout = () => {
+    setAuthToken(null);
+    localStorage.removeItem("auth_basic");
+    localStorage.removeItem("auth_user");
+    setAuth("");
+    setAuthUser("");
+  };
 
   const buildDerivedAlerts = (analyticsData, forecastData) => {
     const list = [];
@@ -84,8 +122,17 @@ export default function App() {
         const apiAlerts = (await api.fetchAlerts()).items || [];
         const derived = buildDerivedAlerts(await api.fetchAnalytics(), await api.fetchForecast());
         setAlerts([...derived, ...apiAlerts]);
+        setAuthError("");
       } catch (e) {
         console.warn("API unreachable, falling back to mock data", e);
+        if (e?.response?.status === 401) {
+          setAuthToken(null);
+          localStorage.removeItem("auth_basic");
+          setAuth("");
+          setAuthError("Неверный логин или пароль");
+          return;
+        }
+        setAuthError("Нужна авторизация или недоступен API");
         const mockTx = await mockApi.fetchTransactions();
         setTransactions({
           items: mockTx,
@@ -105,8 +152,8 @@ export default function App() {
   );
 
   useEffect(() => {
-    load(query);
-  }, [query, load]);
+    if (authToken) load(query);
+  }, [query, load, authToken]);
 
   const handleLabel = async (id, category) => {
     try {
@@ -162,7 +209,25 @@ export default function App() {
 
   return (
     <div className="app">
-      <header>
+      {!authToken ? (
+        <div className="card login-card">
+          <div className="login-brand">
+            <img className="brand-mark" src={brandLogo} alt="Центр-инвест" />
+            <div>
+              <h2>NeuroFlex Финансы</h2>
+              <p className="muted">Авторизуйтесь, чтобы попасть в систему.</p>
+            </div>
+          </div>
+          <LoginForm
+            onSubmit={handleLogin}
+            error={authError}
+            setError={setAuthError}
+            authLoading={authLoading}
+          />
+        </div>
+      ) : (
+        <>
+          <header>
         <div className="logo">
           <img className="brand-mark" src={brandLogo} alt="Центр-инвест" />
           <div>
@@ -188,6 +253,10 @@ export default function App() {
             🔔
             {alerts?.length ? <span className="badge-dot" /> : null}
           </button>
+          <div className="user-chip">
+            <span className="muted">{authUser || "Пользователь"}</span>
+            <button onClick={handleLogout}>Выйти</button>
+          </div>
         </nav>
       </header>
 
@@ -228,6 +297,82 @@ export default function App() {
           </div>
         </div>
       )}
+        </>
+      )}
     </div>
+  );
+}
+
+function LoginForm({ onSubmit, error, setError, authLoading }) {
+  const [user, setUser] = useState("");
+  const [pass, setPass] = useState("");
+  const [isRegister, setIsRegister] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [info, setInfo] = useState("");
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const errs = {};
+    if (!user || user.length < 3) errs.user = "Логин от 3 символов";
+    if (!pass || pass.length < 6) errs.pass = "Пароль от 6 символов";
+    setErrors(errs);
+    if (Object.keys(errs).length) return;
+    setInfo("");
+    try {
+      onSubmit(user, pass);
+      setError("");
+    } catch {
+      setError("Неверные учетные данные");
+    }
+  };
+
+  return (
+    <form className="login-form" onSubmit={handleSubmit}>
+      <label>
+        Логин
+        <input value={user} onChange={(e) => setUser(e.target.value)} />
+        {errors.user && <small className="input-error">{errors.user}</small>}
+      </label>
+      <label>
+        Пароль
+        <input type="password" value={pass} onChange={(e) => setPass(e.target.value)} />
+        {errors.pass && <small className="input-error">{errors.pass}</small>}
+      </label>
+      {error && <div className="muted" style={{ color: "#f87957" }}>{error}</div>}
+      <div className="auth-actions">
+        <button className="secondary" type="button" onClick={() => setIsRegister((v) => !v)}>
+          {isRegister ? "Есть аккаунт" : "Регистрация"}
+        </button>
+        <button
+          className="primary"
+          type="submit"
+          onClick={async (e) => {
+            if (!isRegister) return;
+            e.preventDefault();
+            const errs = {};
+            if (!user || user.length < 3) errs.user = "Логин от 3 символов";
+            if (!pass || pass.length < 6) errs.pass = "Пароль от 6 символов";
+            setErrors(errs);
+            if (Object.keys(errs).length) return;
+            try {
+              const res = await apiRegister(user, pass);
+              setAuthToken(res.token);
+              localStorage.setItem("auth_basic", res.token);
+              localStorage.setItem("auth_user", user);
+              setInfo("Аккаунт создан, выполняем вход...");
+              setError("");
+              // сразу пробуем авторизацию
+              await onSubmit(user, pass);
+            } catch {
+              setError("Не удалось зарегистрировать (логин может быть занят)");
+            }
+          }}
+        >
+          {isRegister ? "Зарегистрироваться" : "Войти"}
+        </button>
+      </div>
+      {info && <div className="muted">{info}</div>}
+      {authLoading && <div className="muted">Проверяем учётные данные...</div>}
+    </form>
   );
 }

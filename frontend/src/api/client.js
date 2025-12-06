@@ -7,6 +7,25 @@ const api = axios.create({
   headers: { "Content-Type": "application/json" },
 });
 
+export function setAuthToken(token) {
+  if (token) {
+    api.defaults.headers.common.Authorization = `Basic ${token}`;
+  } else {
+    delete api.defaults.headers.common.Authorization;
+  }
+}
+
+// bootstrap token from localStorage
+const saved = localStorage.getItem("auth_basic");
+if (saved) {
+  setAuthToken(saved);
+}
+
+export async function register(username, password) {
+  const { data } = await api.post("/auth/register", { username, password });
+  return data;
+}
+
 export async function fetchTransactions({
   limit = 20,
   offset = 0,
