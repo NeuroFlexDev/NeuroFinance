@@ -54,7 +54,7 @@ header {
   border-radius: 14px;
   box-shadow: 0 6px 16px rgba(0, 167, 88, 0.25);
   border: 1px solid rgba(0, 167, 88, 0.45);
-  padding: 8px;
+  padding: 16px;
 }
 .logo .dot {
   width: 14px;
