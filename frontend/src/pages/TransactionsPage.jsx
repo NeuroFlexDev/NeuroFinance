@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import CustomSelect, { CategorySelect } from "../components/CustomSelect/CustomSelect";
 
 const suggested = [
   "продукты",
@@ -42,6 +43,7 @@ export default function TransactionsPage({
   const [toast, setToast] = useState(null);
   const [allCategories, setAllCategories] = useState([]);
   const fileInputRef = useRef(null);
+
   useEffect(() => {
     import("../api/client")
       .then((m) => m.fetchCategories())
@@ -51,7 +53,10 @@ export default function TransactionsPage({
 
   const { filterCategories, labelCategories } = useMemo(() => {
     const present = Array.from(new Set(allCategories));
-    return { filterCategories: present, labelCategories: present };
+    return {
+      filterCategories: present,
+      labelCategories: present
+    };
   }, [allCategories]);
 
   const totalPages = Math.ceil((page.total || 0) / page.limit || 1);
@@ -123,6 +128,31 @@ export default function TransactionsPage({
     }
   };
 
+  // Опции для селектов
+  const filterCategoryOptions = [
+    { value: "", label: "Все категории" },
+    ...filterCategories.map(c => ({ value: c, label: c }))
+  ];
+
+  const sortByOptions = [
+    { value: "date", label: "Дата" },
+    { value: "withdrawal", label: "Вывод" },
+    { value: "deposit", label: "Депозит" },
+    { value: "balance", label: "Баланс" },
+    { value: "category", label: "Категория" }
+  ];
+
+  const sortDirOptions = [
+    { value: "desc", label: "Убыв." },
+    { value: "asc", label: "Возр." }
+  ];
+
+  const modelOptions = [
+    { value: "catboost", label: "CatBoost (best)" },
+    { value: "lgbm", label: "LightGBM" },
+    { value: "cost_sensitive", label: "CatBoost cost-sensitive" }
+  ];
+
   return (
     <section>
       <div className="section-header">
@@ -140,29 +170,33 @@ export default function TransactionsPage({
           placeholder="Поиск по описанию/RefNo"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          className="search-input"
         />
-        <select
+
+        <CustomSelect
           value={filterCategory}
-          onChange={(e) => setFilterCategory(e.target.value)}
-        >
-          <option value="">Все категории</option>
-          {filterCategories.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
-        <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-          <option value="date">Дата</option>
-          <option value="withdrawal">Вывод</option>
-          <option value="deposit">Депозит</option>
-          <option value="balance">Баланс</option>
-          <option value="category">Категория</option>
-        </select>
-        <select value={sortDir} onChange={(e) => setSortDir(e.target.value)}>
-          <option value="desc">Убыв.</option>
-          <option value="asc">Возр.</option>
-        </select>
+          onChange={setFilterCategory}
+          options={filterCategoryOptions}
+          placeholder="Все категории"
+          style={{ flex: 1 }}
+        />
+
+        <CustomSelect
+          value={sortBy}
+          onChange={setSortBy}
+          options={sortByOptions}
+          placeholder="Сортировка"
+          style={{ flex: 1 }}
+        />
+
+        <CustomSelect
+          value={sortDir}
+          onChange={setSortDir}
+          options={sortDirOptions}
+          placeholder="Направление"
+          style={{ flex: 1 }}
+        />
+
         <button className="primary" onClick={applyFilters}>
           <svg className="btn-icon" viewBox="0 0 24 24" aria-hidden>
             <path
@@ -176,6 +210,7 @@ export default function TransactionsPage({
           </svg>
           Применить
         </button>
+
         <div className="import-export">
           <input
             type="file"
@@ -223,12 +258,15 @@ export default function TransactionsPage({
       <div className="card controls">
         <div className="filter-group toggle">
           <span className="muted">Модель</span>
-          <select value={model} onChange={(e) => setModel(e.target.value)}>
-            <option value="catboost">CatBoost (best)</option>
-            <option value="lgbm">LightGBM</option>
-            <option value="cost_sensitive">CatBoost cost-sensitive</option>
-          </select>
+          <CustomSelect
+            value={model}
+            onChange={setModel}
+            options={modelOptions}
+            placeholder="Выберите модель"
+            style={{ width: '200px' }}
+          />
         </div>
+
         <div className="filter-group toggle">
           <span className="muted">Порог уверенности</span>
           <input
@@ -238,8 +276,10 @@ export default function TransactionsPage({
             step={0.05}
             value={confThreshold}
             onChange={(e) => setConfThreshold(parseFloat(e.target.value) || 0)}
+            className="threshold-input"
           />
         </div>
+
         <div className="actions">
           <button
             className="primary"
@@ -258,6 +298,7 @@ export default function TransactionsPage({
             </svg>
             {running ? "Считаем..." : "Предсказать batch"}
           </button>
+
           <button onClick={handleClear} disabled={running}>
             <svg className="btn-icon" viewBox="0 0 24 24" aria-hidden>
               <path
@@ -271,6 +312,7 @@ export default function TransactionsPage({
             </svg>
             Очистить предсказания
           </button>
+
           <button onClick={handleDeleteAll} disabled={running}>
             <svg className="btn-icon" viewBox="0 0 24 24" aria-hidden>
               <path
@@ -285,6 +327,7 @@ export default function TransactionsPage({
             Удалить все транзакции
           </button>
         </div>
+
         {toast && (
           <div className="toast">
             <div className="toast-title">{toast.title}</div>
@@ -298,81 +341,76 @@ export default function TransactionsPage({
           <thead>
             <tr>
               <th>Дата</th>
-            <th>RefNo</th>
-            <th>Описание</th>
-            <th>Вывод</th>
-            <th>Депозит</th>
-            <th>Баланс</th>
-            <th>Категория</th>
-            <th>Предсказание</th>
+              <th>RefNo</th>
+              <th>Описание</th>
+              <th>Вывод</th>
+              <th>Депозит</th>
+              <th>Баланс</th>
+              <th>Категория</th>
+              <th>Предсказание</th>
             </tr>
           </thead>
           <tbody>
             {page.items?.map((tx, idx) => (
-            <tr
-              key={tx.id}
-              className={`${tx.needs_review ? "needs-review" : ""} fade-in`}
-              style={{ animationDelay: `${idx * 20}ms` }}
-            >
-              <td>{tx.date}</td>
-              <td>{tx.ref_no}</td>
-              <td>{tx.description}</td>
-              <td className="neg">{tx.withdrawal ?? "—"}</td>
-              <td className="pos">{tx.deposit ?? "—"}</td>
-              <td>{tx.balance ?? "—"}</td>
-              <td className="actions">
-                <div className="cat-row">
-                  {(() => {
-                    const ico = categoryIcon(tx.category);
-                    return (
-                      <span className="cat-icon" style={{ background: ico.color }}>
-                        {ico.label}
-                      </span>
-                    );
-                  })()}
-                  <select
-                    value={
-                      pending?.id === tx.id ? pending.category : tx.category || ""
-                    }
-                    onChange={(e) =>
-                      setPending({ id: tx.id, category: e.target.value })
-                    }
-                  >
-                    <option value="">
-                      {tx.category ? `Текущая: ${tx.category}` : "Выбрать"}
-                    </option>
-                    {labelCategories.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    className="primary"
-                    onClick={() =>
-                      pending?.id === tx.id && onLabel(tx.id, pending.category)
-                    }
-                    disabled={!(pending?.id === tx.id && pending.category)}
-                  >
-                    Сохранить
-                  </button>
-                </div>
-              </td>
-              <td>
-                <span className="prediction">
-                  {(() => {
-                    const ico = categoryIcon(tx.predicted_category || tx.category);
-                    return (
-                      <span className="cat-icon" style={{ background: ico.color }}>
-                        {ico.label}
-                      </span>
-                    );
-                  })()}
-                  {tx.predicted_category || "—"}{" "}
-                  <small>({Math.round((tx.confidence || 0) * 100)}%)</small>
-                </span>
-              </td>
-            </tr>
+              <tr
+                key={tx.id}
+                className={`${tx.needs_review ? "needs-review" : ""} fade-in`}
+                style={{ animationDelay: `${idx * 20}ms` }}
+              >
+                <td>{tx.date}</td>
+                <td>{tx.ref_no}</td>
+                <td>{tx.description}</td>
+                <td className="neg">{tx.withdrawal ?? "—"}</td>
+                <td className="pos">{tx.deposit ?? "—"}</td>
+                <td>{tx.balance ?? "—"}</td>
+                <td className="actions">
+                  <div className="cat-row">
+                    {(() => {
+                      const ico = categoryIcon(tx.category);
+                      return (
+                        <span className="cat-icon" style={{ background: ico.color }}>
+                          {ico.label}
+                        </span>
+                      );
+                    })()}
+
+                    <CategorySelect
+                      value={pending?.id === tx.id ? pending.category : tx.category || ""}
+                      onChange={(value) => setPending({ id: tx.id, category: value })}
+                      options={[
+                        { value: "", label: tx.category ? `Текущая: ${tx.category}` : "Выбрать" },
+                        ...labelCategories.map(c => ({ value: c, label: c }))
+                      ]}
+                      placeholder="Выбрать"
+                      style={{ minWidth: '180px', maxWidth: '220px' }}
+                    />
+
+                    <button
+                      className="primary save-btn"
+                      onClick={() =>
+                        pending?.id === tx.id && onLabel(tx.id, pending.category)
+                      }
+                      disabled={!(pending?.id === tx.id && pending.category)}
+                    >
+                      Сохранить
+                    </button>
+                  </div>
+                </td>
+                <td>
+                  <span className="prediction">
+                    {(() => {
+                      const ico = categoryIcon(tx.predicted_category || tx.category);
+                      return (
+                        <span className="cat-icon" style={{ background: ico.color }}>
+                          {ico.label}
+                        </span>
+                      );
+                    })()}
+                    {tx.predicted_category || "—"}{" "}
+                    <small>({Math.round((tx.confidence || 0) * 100)}%)</small>
+                  </span>
+                </td>
+              </tr>
             ))}
           </tbody>
         </table>

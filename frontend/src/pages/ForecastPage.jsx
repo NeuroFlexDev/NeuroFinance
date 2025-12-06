@@ -11,6 +11,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import CustomSelect from "../components/CustomSelect/CustomSelect";
 
 export default function ForecastPage({ data }) {
   const [horizon, setHorizon] = useState(30);
@@ -256,6 +257,26 @@ export default function ForecastPage({ data }) {
 
   const empty = viewData.length === 0;
 
+  // Опции для CustomSelect
+  const modelOptions = [
+    { value: "moving_average", label: "Moving average (baseline)" },
+    { value: "arima", label: "ARIMA" },
+    { value: "sarima", label: "SARIMA (7-дн. сезонность)" },
+    { value: "sarima_monthly", label: "SARIMA (30-дн. сезонность)" },
+  ];
+
+  const sortKeyOptions = [
+    { value: "date", label: "Дата" },
+    { value: "balance", label: "Прогноз" },
+    { value: "lower", label: "CI нижн." },
+    { value: "upper", label: "CI верхн." },
+  ];
+
+  const sortDirOptions = [
+    { value: "asc", label: "Возр." },
+    { value: "desc", label: "Убыв." },
+  ];
+
   return (
     <section>
       <div className="section-header">
@@ -281,12 +302,13 @@ export default function ForecastPage({ data }) {
         </div>
         <div className="filter-group">
           <label>Модель прогноза</label>
-          <select value={model} onChange={(e) => setModel(e.target.value)}>
-            <option value="moving_average">Moving average (baseline)</option>
-            <option value="arima">ARIMA</option>
-            <option value="sarima">SARIMA (7-дн. сезонность)</option>
-            <option value="sarima_monthly">SARIMA (30-дн. сезонность)</option>
-          </select>
+          <CustomSelect
+            value={model}
+            onChange={setModel}
+            options={modelOptions}
+            placeholder="Выберите модель"
+            style={{ width: '250px' }}
+          />
         </div>
         <div className="filter-group">
           <label>Дата начала</label>
@@ -503,15 +525,20 @@ export default function ForecastPage({ data }) {
                 value={tableSearch}
                 onChange={(e) => setTableSearch(e.target.value)}
               />
-              <select value={sortKey} onChange={(e) => setSortKey(e.target.value)}>
-                <option value="date">Дата</option>
-                <option value="balance">Прогноз</option>
-                <option value="lower">CI нижн.</option>
-                <option value="upper">CI верхн.</option>
-              </select>
-              <button className="ghost" onClick={() => setSortDir(sortDir === "asc" ? "desc" : "asc")}>
-                Сортировка: {sortDir === "asc" ? "↑" : "↓"}
-              </button>
+              <CustomSelect
+                value={sortKey}
+                onChange={setSortKey}
+                options={sortKeyOptions}
+                placeholder="Сортировка по"
+                style={{ width: '150px' }}
+              />
+              <CustomSelect
+                value={sortDir}
+                onChange={setSortDir}
+                options={sortDirOptions}
+                placeholder="Направление"
+                style={{ width: '120px' }}
+              />
             </div>
             <div className="forecast-table-wrap">
               <table className="forecast-table">
