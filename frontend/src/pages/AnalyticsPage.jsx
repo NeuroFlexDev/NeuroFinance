@@ -22,6 +22,7 @@ export default function AnalyticsPage({ data, forecast }) {
   const [showForecast, setShowForecast] = useState(true);
   const [chartType, setChartType] = useState("line");
   const alerts = data.alerts || [];
+  const forecastPoints = Array.isArray(forecast?.points) ? forecast.points : forecast || [];
 
   const categoryOptions = useMemo(
     () => ["Все", ...new Set(data.by_category.map((c) => c.category))],
@@ -58,12 +59,14 @@ export default function AnalyticsPage({ data, forecast }) {
 
   const forecastSeries = useMemo(
     () =>
-      (forecast || []).map((p) => ({
+      forecastPoints.map((p) => ({
         date: p.date,
         forecast: p.balance,
         balance: null,
+        lower: p.lower,
+        upper: p.upper,
       })),
-    [forecast],
+    [forecastPoints],
   );
 
   const mergedSeries = useMemo(() => {
@@ -73,7 +76,14 @@ export default function AnalyticsPage({ data, forecast }) {
       const prev = map.get(p.date) || { date: p.date, balance: null, forecast: null };
       map.set(p.date, { ...prev, forecast: p.forecast });
     });
-    return Array.from(map.values()).sort((a, b) => (a.date > b.date ? 1 : -1));
+    const merged = Array.from(map.values()).sort((a, b) => (a.date > b.date ? 1 : -1));
+    if (merged.length === 0 && forecastSeries.length > 0) {
+      return forecastSeries;
+    }
+    if (merged.length === 0) {
+      return [{ date: "—", balance: 0, forecast: 0 }];
+    }
+    return merged;
   }, [chartSeries, forecastSeries]);
 
   // KPI
@@ -83,6 +93,37 @@ export default function AnalyticsPage({ data, forecast }) {
   const needsReview = data.summary?.needs_review || 0;
   const manualEdits = data.summary?.manual_edits || 0;
   const lastDate = data.summary?.last_date || "";
+  const avgMonthlySpend = data.summary?.avg_monthly_spend || 0;
+  const net = totalAmount;
+
+  const forecastDelta = useMemo(() => {
+    if (!forecastSeries.length) return null;
+    const first = forecastSeries[0].forecast ?? 0;
+    const last = forecastSeries[forecastSeries.length - 1].forecast ?? 0;
+    return last - first;
+  }, [forecastSeries]);
+
+  const horizonSnap = useMemo(() => {
+    const byDate = {};
+    forecastSeries.forEach((p) => {
+      byDate[p.date] = p;
+    });
+    // tomorrow = first point; month = ~30th; year = ~365th if есть
+    const tomorrow = forecastSeries[0];
+    const month = forecastSeries[Math.min(29, forecastSeries.length - 1)];
+    const year = forecastSeries[Math.min(364, forecastSeries.length - 1)];
+    return { tomorrow, month, year };
+  }, [forecastSeries]);
+
+  const hasChartData = useMemo(
+    () =>
+      mergedSeries.some(
+        (p) =>
+          (p.balance !== null && p.balance !== undefined) ||
+          (p.forecast !== null && p.forecast !== undefined),
+      ),
+    [mergedSeries],
+  );
 
   const topCategories = useMemo(() => {
     const expenses = filteredCategories.filter((c) => c.amount < 0);
@@ -101,20 +142,32 @@ export default function AnalyticsPage({ data, forecast }) {
           <h2>
             <span className="icon-badge">AI</span>
             Аналитика
+            <span className="info-icon" title="Подсказки по разделу">
+              i
+              <span className="tooltip">
+                Здесь собраны все ключевые индикаторы: баланс и прогноз, подушка, расходы и предупреждения. Наведите на элементы или легенду, чтобы увидеть детали, скрывайте серии на графике кликом по легенде.
+              </span>
+            </span>
           </h2>
           <p>
-            Графики, статистика, прогнозы, интерактивная интерпретация и
-            геймификация.
+            Графики, прогноз и подсказки: что происходит с балансом, подушкой и
+            куда уходят деньги. Нажмите на легенду, чтобы скрыть серии.
           </p>
         </div>
         <div className="pill soft">Актуальные данные</div>
       </div>
 
-      <div className="analytics-grid">
+      <div className="analytics-grid kpi-grid">
         <div className="card gradient tile">
           <h3>
             <span className="icon-badge">K</span>
             Общие KPI
+            <span className="info-icon">
+              i
+              <span className="tooltip">
+                Подушка в месяцах показывает запас прочности при текущих расходах. KPI дают быстрый обзор состояния.
+              </span>
+            </span>
           </h3>
           <div className="stats">
             <div>
@@ -122,8 +175,8 @@ export default function AnalyticsPage({ data, forecast }) {
               <strong>{totalTx}</strong>
             </div>
             <div>
-              <div className="muted">Сумма</div>
-              <strong>{totalAmount.toLocaleString()}</strong>
+              <div className="muted">Баланс / нетто</div>
+              <strong>{net.toLocaleString()}</strong>
             </div>
             <div>
               <div className="muted">Подушка (мес)</div>
@@ -132,12 +185,12 @@ export default function AnalyticsPage({ data, forecast }) {
               </strong>
             </div>
             <div>
-              <div className="muted">Needs review</div>
-              <strong>{needsReview}</strong>
-            </div>
-            <div>
               <div className="muted">Ручных правок</div>
               <strong>{manualEdits}</strong>
+            </div>
+            <div>
+              <div className="muted">Needs review</div>
+              <strong>{needsReview}</strong>
             </div>
             <div>
               <div className="muted">Актуальность</div>
@@ -145,20 +198,132 @@ export default function AnalyticsPage({ data, forecast }) {
             </div>
           </div>
         </div>
+
         <div className="card gradient tile">
-          <h3>Alerts</h3>
-          <ul className="list alerts">
-            {alerts.map((a, idx) => (
-              <li key={idx}>
-                <span className={`badge ${a.severity}`}>{a.severity}</span>
-                <div>
-                  <div className="alert-title">{a.title}</div>
-                  <div className="alert-detail">{a.detail}</div>
-                </div>
-              </li>
-            ))}
-          </ul>
+          <h3>
+            <span className="icon-badge">P</span>
+            Прогноз (коротко)
+            <span className="info-icon">
+              i
+              <span className="tooltip">
+                Δ — разница начала и конца прогноза; CI — доверительный интервал модели.
+              </span>
+            </span>
+          </h3>
+          <div className="quick-forecast">
+            <div>
+              <div className="muted">Δ прогноза</div>
+              <strong className={forecastDelta >= 0 ? "pos" : "neg"}>
+                {forecastDelta !== null ? forecastDelta.toLocaleString() : "—"}
+              </strong>
+            </div>
+            <div>
+              <div className="muted">Конец горизонта</div>
+              <strong>
+                {forecastSeries?.[forecastSeries.length - 1]?.date || "—"}
+              </strong>
+            </div>
+            <div>
+              <div className="muted">CI (min / max)</div>
+              <strong>
+                {forecastSeries?.[0]?.lower !== undefined
+                  ? `${Math.round(forecastSeries[0].lower)} / ${Math.round(
+                      forecastSeries[forecastSeries.length - 1]?.upper || 0,
+                    )}`
+                  : "—"}
+              </strong>
+            </div>
+            <div>
+              <div className="muted">Завтра</div>
+              <strong>
+                {horizonSnap.tomorrow?.forecast !== undefined
+                  ? `${Math.round(horizonSnap.tomorrow.forecast).toLocaleString()} ₽`
+                  : "—"}
+              </strong>
+            </div>
+            <div>
+              <div className="muted">+1 месяц</div>
+              <strong>
+                {horizonSnap.month?.forecast !== undefined
+                  ? `${Math.round(horizonSnap.month.forecast).toLocaleString()} ₽`
+                  : "—"}
+              </strong>
+            </div>
+            <div>
+              <div className="muted">+1 год</div>
+              <strong>
+                {horizonSnap.year?.forecast !== undefined
+                  ? `${Math.round(horizonSnap.year.forecast).toLocaleString()} ₽`
+                  : "—"}
+              </strong>
+            </div>
+          </div>
+          <div className="mini-chart">
+            <ResponsiveContainer width="100%" height={120}>
+              <AreaChart data={mergedSeries.slice(-30)}>
+                <CartesianGrid stroke="rgba(255,255,255,0.08)" />
+                <XAxis dataKey="date" hide />
+                <YAxis hide />
+                <defs>
+                  <linearGradient id="miniArea" x1="0" x2="0" y1="0" y2="1">
+                    <stop offset="0%" stopColor="rgba(55,255,155,0.3)" />
+                    <stop offset="100%" stopColor="rgba(55,255,155,0.05)" />
+                  </linearGradient>
+                </defs>
+                <Area
+                  type="monotone"
+                  dataKey="balance"
+                  stroke="#37ff9b"
+                  fill="url(#miniArea)"
+                  strokeWidth={2}
+                  dot={false}
+                  connectNulls
+                />
+                {showForecast && (
+                  <Line
+                    type="monotone"
+                    dataKey="forecast"
+                    stroke="#f3c300"
+                    strokeDasharray="5 5"
+                    strokeWidth={2}
+                    dot={false}
+                    connectNulls
+                  />
+                )}
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
         </div>
+
+        <div className="card gradient tile">
+          <h3>
+            <span className="icon-badge">B</span>
+            Подушка и устойчивость
+            <span className="info-icon">
+              i
+              <span className="tooltip">
+                Подушка в месяцах и средний расход помогают понять запас прочности: чем больше подушка, тем спокойнее бюджет.
+              </span>
+            </span>
+          </h3>
+          <div className="stats">
+            <div>
+              <div className="muted">Подушка (мес)</div>
+              <strong>
+                {bufferMonths?.toFixed ? bufferMonths.toFixed(1) : bufferMonths}
+              </strong>
+            </div>
+            <div>
+              <div className="muted">Средний расход / мес</div>
+              <strong>{avgMonthlySpend?.toLocaleString?.() || "—"}</strong>
+            </div>
+            <div>
+              <div className="muted">Рекомендация</div>
+              <strong>{bufferMonths < 3 ? "Увеличить резерв" : "OK"}</strong>
+            </div>
+          </div>
+        </div>
+
       </div>
 
       <div className="card controls">
@@ -250,10 +415,10 @@ export default function AnalyticsPage({ data, forecast }) {
                   <Line
                     type="monotone"
                     dataKey="forecast"
-                    stroke="#7dffc1"
+                    stroke="#f3c300"
                     strokeDasharray="4 4"
                     strokeWidth={3}
-                    dot={{ r: 4, fill: "#7dffc1", strokeWidth: 0 }}
+                    dot={{ r: 4, fill: "#f3c300", strokeWidth: 0 }}
                     activeDot={{ r: 6, stroke: "#0f1f17", strokeWidth: 2 }}
                     name="Прогноз"
                     connectNulls

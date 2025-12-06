@@ -4,11 +4,10 @@ import { api as mockApi } from "./api/mock";
 import TransactionsPage from "./pages/TransactionsPage";
 import AnalyticsPage from "./pages/AnalyticsPage";
 import ForecastPage from "./pages/ForecastPage";
-import AlertsPage from "./pages/AlertsPage";
 import RnDPage from "./pages/RnDPage";
 import brandLogo from "./assets/centerinvest-logo.svg";
 
-const tabs = ["Транзакции", "Аналитика", "Прогноз", "Оповещения", "R&D"];
+const tabs = ["Транзакции", "Аналитика", "Прогноз", "R&D"];
 
 export default function App() {
   const [active, setActive] = useState("Транзакции");
@@ -29,6 +28,51 @@ export default function App() {
   const [analytics, setAnalytics] = useState(null);
   const [forecast, setForecast] = useState([]);
   const [alerts, setAlerts] = useState([]);
+  const [showAlerts, setShowAlerts] = useState(false);
+
+  const buildDerivedAlerts = (analyticsData, forecastData) => {
+    const list = [];
+    const summary = analyticsData?.summary || {};
+    const buffer = summary.buffer_months;
+    if (buffer !== undefined && buffer < 1) {
+      list.push({
+        severity: "high",
+        title: "Подушка < 1 месяца",
+        detail: "Пополните резерв: текущие расходы съедят подушку менее чем за месяц.",
+      });
+    } else if (buffer !== undefined && buffer < 3) {
+      list.push({
+        severity: "medium",
+        title: "Подушка < 3 месяцев",
+        detail: "Увеличьте резерв до 3–6 месяцев расходов.",
+      });
+    }
+    const needsReview = summary.needs_review || 0;
+    if (needsReview > 0) {
+      list.push({
+        severity: "medium",
+        title: "Есть операции на ревью",
+        detail: `Транзакций, требующих подтверждения: ${needsReview}.`,
+      });
+    }
+    const forecastPoints = Array.isArray(forecastData?.points)
+      ? forecastData.points
+      : Array.isArray(forecastData)
+        ? forecastData
+        : [];
+    if (forecastPoints.length > 1) {
+      const first = forecastPoints[0].balance ?? 0;
+      const last = forecastPoints[forecastPoints.length - 1].balance ?? 0;
+      if (last < first) {
+        list.push({
+          severity: "medium",
+          title: "Негативный тренд прогноза",
+          detail: `Прогнозное падение баланса на ${Math.round(last - first)} ₽ за горизонт.`,
+        });
+      }
+    }
+    return list;
+  };
 
   const load = useCallback(
     async (params = query) => {
@@ -37,7 +81,9 @@ export default function App() {
         setTransactions(tx);
         setAnalytics(await api.fetchAnalytics());
         setForecast((await api.fetchForecast()).points || []);
-        setAlerts((await api.fetchAlerts()).items || []);
+        const apiAlerts = (await api.fetchAlerts()).items || [];
+        const derived = buildDerivedAlerts(await api.fetchAnalytics(), await api.fetchForecast());
+        setAlerts([...derived, ...apiAlerts]);
       } catch (e) {
         console.warn("API unreachable, falling back to mock data", e);
         const mockTx = await mockApi.fetchTransactions();
@@ -47,9 +93,12 @@ export default function App() {
           limit: mockTx.length,
           offset: 0,
         });
-        setAnalytics(await mockApi.fetchAnalytics());
-        setForecast(await mockApi.fetchForecast());
-        setAlerts(await mockApi.fetchAlerts());
+        const a = await mockApi.fetchAnalytics();
+        const f = await mockApi.fetchForecast();
+        setAnalytics(a);
+        setForecast(f);
+        const derived = buildDerivedAlerts(a, f);
+        setAlerts([...derived, ...(await mockApi.fetchAlerts())]);
       }
     },
     [query],
@@ -131,6 +180,14 @@ export default function App() {
               {t}
             </button>
           ))}
+          <button
+            className={`alert-button ${showAlerts ? "active" : ""}`}
+            onClick={() => setShowAlerts((v) => !v)}
+            title="Уведомления"
+          >
+            🔔
+            {alerts?.length ? <span className="badge-dot" /> : null}
+          </button>
         </nav>
       </header>
 
@@ -148,9 +205,29 @@ export default function App() {
           <AnalyticsPage data={analytics} forecast={forecast} />
         )}
         {active === "Прогноз" && <ForecastPage data={forecast} />}
-        {active === "Оповещения" && <AlertsPage data={alerts} />}
         {active === "R&D" && <RnDPage />}
       </main>
+
+      {showAlerts && (
+        <div className="toast-panel">
+          <div className="toast-header">
+            <strong>Оповещения</strong>
+            <button onClick={() => setShowAlerts(false)}>×</button>
+          </div>
+          <div className="toast-list">
+            {alerts?.length &&
+              alerts.map((a, idx) => (
+                <div key={idx} className="toast-item">
+                  <span className={`badge ${a.severity}`}>{a.severity}</span>
+                  <div>
+                    <div className="alert-title">{a.title}</div>
+                    <div className="alert-detail">{a.detail}</div>
+                  </div>
+                </div>
+              ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

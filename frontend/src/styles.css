@@ -107,6 +107,19 @@ nav button {
 nav button:last-child {
   margin-right: 0;
 }
+.alert-button {
+  position: relative;
+}
+.badge-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f3c300;
+  box-shadow: 0 0 8px rgba(243, 195, 0, 0.7);
+}
 nav button:hover {
   color: var(--text);
 }
@@ -152,7 +165,7 @@ nav button.active {
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 14px;
-  padding: 18px;
+  padding: 18px 18px 16px;
   box-shadow: var(--shadow);
   position: relative;
   overflow: hidden;
@@ -179,7 +192,7 @@ nav button.active {
 }
 .card h3,
 .card h4 {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
 }
 .icon-badge {
   display: inline-flex;
@@ -195,6 +208,46 @@ nav button.active {
   font-size: 14px;
   box-shadow: 0 8px 16px rgba(0, 167, 88, 0.24);
   margin-right: 10px;
+}
+.info-icon {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: var(--text);
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  cursor: default;
+  position: relative;
+  margin-left: 6px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.info-icon:hover .tooltip {
+  opacity: 1;
+  transform: translateY(-4px);
+  pointer-events: auto;
+}
+.tooltip {
+  position: absolute;
+  top: -6px;
+  left: 24px;
+  min-width: 220px;
+  max-width: 280px;
+  background: rgba(12, 25, 18, 0.95);
+  color: #e7f4eb;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+  font-size: 13px;
+  line-height: 1.4;
+  opacity: 0;
+  transform: translateY(0);
+  transition: all 140ms ease;
+  pointer-events: none;
+  z-index: 9999;
 }
 table {
   width: 100%;
@@ -570,6 +623,9 @@ ul.list li {
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 16px;
 }
+.analytics-grid.kpi-grid .tile {
+  min-height: 0;
+}
 .forecast-grid {
   display: grid;
   grid-template-columns: 2fr 1fr 1fr;
@@ -626,6 +682,9 @@ ul.list li {
   .rnd-menu button {
     flex: 1 1 180px;
   }
+  .mini-chart {
+    height: 120px;
+  }
 }
 
 @media (max-width: 600px) {
@@ -676,6 +735,9 @@ ul.list li {
   .forecast-table th {
     padding: 10px 8px;
   }
+  .kpi-grid {
+    grid-template-columns: 1fr;
+  }
   .forecast-table {
     min-width: 100%;
     font-size: 13px;
@@ -707,7 +769,7 @@ ul.list li {
   min-height: 300px;
 }
 .tile {
-  min-height: 200px;
+  min-height: 180px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -722,7 +784,26 @@ ul.list li {
 .stats {
   display: grid;
   grid-template-columns: repeat(2, minmax(120px, 1fr));
+  gap: 10px 12px;
+}
+.kpi-grid {
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+.quick-forecast {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
   gap: 10px;
+  margin-bottom: 8px;
+}
+.mini-chart {
+  height: 140px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 10px;
+  padding: 8px;
+}
+.small {
+  font-size: 13px;
 }
 .kpi-grid {
   display: grid;
@@ -941,6 +1022,49 @@ section[id] {
 }
 .toast-title {
   font-weight: 700;
+}
+.toast-panel {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  width: 320px;
+  max-height: 60vh;
+  background: rgba(12, 25, 18, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+  padding: 12px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.toast-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.toast-header button {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 4px 8px;
+}
+.toast-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+.toast-item {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.06);
 }
 .toast-body {
   color: var(--muted);
