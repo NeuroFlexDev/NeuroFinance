@@ -1,0 +1,6 @@
+Date,Category,RefNo,Withdrawal,Deposit,Balance,Description
+2024-01-01,groceries,REF-001,50,0,950,Supermarket purchase
+2024-01-02,transport,REF-002,10,0,940,Metro card top-up
+2024-01-05,salary,REF-003,0,1500,2440,Monthly salary
+2024-01-06,rent,REF-004,700,0,1740,Rent payment
+2024-01-07,utilities,REF-005,80,0,1660,Electricity bill

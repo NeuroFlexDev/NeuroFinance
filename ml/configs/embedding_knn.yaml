@@ -1,0 +1,8 @@
+name: embedding_knn
+task: classify
+variant: embedding_knn
+params:
+  encoder: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+  neighbors: 5
+  similarity: cosine
+  fallback_classifier: logistic_regression

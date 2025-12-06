@@ -1,0 +1,85 @@
+import axios from "axios";
+
+const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+
+const api = axios.create({
+  baseURL: API_URL,
+  headers: { "Content-Type": "application/json" },
+});
+
+export async function fetchTransactions({
+  limit = 20,
+  offset = 0,
+  search = "",
+  category = "",
+  sort_by = "date",
+  sort_dir = "desc",
+} = {}) {
+  const params = { limit, offset, sort_by, sort_dir };
+  if (search) params.search = search;
+  if (category) params.category = category;
+  const { data } = await api.get("/transactions", { params });
+  return data;
+}
+
+export async function fetchAnalytics() {
+  const { data } = await api.get("/analytics/categories");
+  return data;
+}
+
+export async function fetchForecast(horizon = 30, model = "moving_average", startDate) {
+  const params = { horizon, models: model };
+  if (startDate) params.start_date = startDate;
+  const { data } = await api.get("/forecast", { params });
+  return data;
+}
+
+export async function fetchAlerts() {
+  const { data } = await api.get("/alerts/feed");
+  return data;
+}
+
+export async function submitLabel(id, category) {
+  const { data } = await api.post(`/transactions/${id}/label`, { category });
+  return data;
+}
+
+export async function importTransactions(file) {
+  const form = new FormData();
+  form.append("file", file);
+  const { data } = await api.post("/transactions/import", form, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return data;
+}
+
+export async function exportTransactions(params = {}) {
+  const { data } = await api.get("/transactions/export", {
+    params,
+    responseType: "blob",
+  });
+  return data;
+}
+
+export async function predictTransactions(model = "catboost", config = {}) {
+  const { data } = await api.post("/transactions/categorize/batch", {
+    model,
+    config,
+  });
+  return data;
+}
+
+export async function clearPredictions() {
+  const { data } = await api.post("/transactions/categorize/clear");
+  return data;
+}
+
+export async function fetchCategories() {
+  const { data } = await api.get("/transactions/categories");
+  return data.categories || [];
+}
+
+export async function deleteAllTransactions() {
+  const { data } = await api.delete("/transactions");
+  return data;
+}

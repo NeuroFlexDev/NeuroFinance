@@ -1,0 +1,12 @@
+name: catboost_text_tabular
+task: classify
+variant: catboost
+params:
+  text_field: description
+  numeric_fields: [withdrawal, deposit, balance, delta_balance, abs_amount, log_abs_amount]
+  catboost:
+    iterations: 500
+    depth: 8
+    learning_rate: 0.1
+    loss_function: MultiClass
+  calibration: temperature

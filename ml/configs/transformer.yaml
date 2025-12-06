@@ -1,0 +1,13 @@
+name: transformer_finetune
+task: classify
+variant: transformer
+params:
+  pretrained_model: DeepPavlov/rubert-base-cased
+  text_field: description
+  numeric_fields: [withdrawal, deposit, balance]
+  max_length: 128
+  loss: focal
+  lr: 3e-5
+  batch_size: 16
+  epochs: 3
+  early_stopping_metric: macro_f1

@@ -1,0 +1,10 @@
+name: baseline_rules
+task: classify
+variant: rules_linear
+params:
+  text_field: description
+  numeric_fields: [withdrawal, deposit, balance]
+  use_rules: true
+  model: logistic_regression
+  tfidf_max_features: 20000
+  top_k: 3

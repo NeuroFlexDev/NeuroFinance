@@ -1,0 +1,7 @@
+name: forecast_baseline
+task: forecast
+variant: seasonal_naive
+params:
+  horizons: [7, 14, 30]
+  use_prophet: true
+  use_lightgbm: false

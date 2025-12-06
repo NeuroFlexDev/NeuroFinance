@@ -1,0 +1,8 @@
+name: llm_distill
+task: classify
+variant: llm_distill
+params:
+  llm_model: gpt-4-turbo
+  shots_per_class: 3
+  self_consistency: 5
+  distill_target: catboost
