@@ -15,6 +15,7 @@ def category_breakdown(db: Session) -> Dict:
 
     rows: List[Transaction] = db.query(Transaction).all()
     balance_by_date = defaultdict(list)
+    net_by_date = defaultdict(float)
     last_date: Optional[str] = None
     for tx in rows:
         amount = (tx.deposit or 0) - (tx.withdrawal or 0)
@@ -31,22 +32,26 @@ def category_breakdown(db: Session) -> Dict:
         if tx.date:
             last_date = max(last_date or "", tx.date.isoformat())
             balance_by_date[tx.date.isoformat()].append(tx.balance or 0)
+            net_by_date[tx.date.isoformat()] += amount
 
     by_category = [{"category": cat, "amount": amt} for cat, amt in totals.items()]
     time_series = {
         d: (sum(vals) / max(1, len(vals))) for d, vals in balance_by_date.items()
     }
+    # отрицательные нетто по дням
+    negative_net_per_day = [abs(v) for v in net_by_date.values() if v < 0]
+    avg_daily_expense = (sum(negative_net_per_day) / len(negative_net_per_day)) if negative_net_per_day else 0
+    avg_monthly_spend = avg_daily_expense * 30 if avg_daily_expense else 0
     latest_balance = sorted(time_series.items())[-1][1] if time_series else 0
-    avg_daily_withdrawal = (total_withdrawals / max(1, len(time_series))) if time_series else 0
-    buffer_months = (
-        latest_balance / (avg_daily_withdrawal * 30) if avg_daily_withdrawal > 0 else 0
-    )
+    buffer_months = (latest_balance / avg_monthly_spend) if avg_monthly_spend > 0 else None
     total_amount = total_deposits - total_withdrawals
 
     # simple alerts
     alerts = []
-    if buffer_months < 2:
-        alerts.append({"title": "Подушка низкая", "detail": f"{buffer_months:.1f} мес", "severity": "high"})
+    if buffer_months is not None and buffer_months < 1:
+        alerts.append({"title": "Подушка < 1 месяца", "detail": f"{buffer_months:.1f} мес", "severity": "high"})
+    elif buffer_months is not None and buffer_months < 3:
+        alerts.append({"title": "Подушка < 3 месяцев", "detail": f"{buffer_months:.1f} мес", "severity": "medium"})
     if needs_review > 0:
         alerts.append({"title": "Нужны проверки", "detail": f"{needs_review} транзакций", "severity": "medium"})
     if by_category:
@@ -64,6 +69,7 @@ def category_breakdown(db: Session) -> Dict:
             "total_transactions": len(rows),
             "total_amount": total_amount,
             "buffer_months": buffer_months,
+            "avg_monthly_spend": avg_monthly_spend,
             "needs_review": needs_review,
             "manual_edits": manual_edits,
             "last_date": last_date,

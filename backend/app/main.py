@@ -1,8 +1,9 @@
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .core.database import Base, engine
-from .routers import analytics, alerts, forecast, transactions
+from .core.auth import verify_basic
+from .routers import analytics, alerts, auth as auth_router, forecast, transactions
 
 app = FastAPI(
     title="NeuroFlex Finance API",
@@ -32,7 +33,7 @@ app.add_middleware(
 @app.on_event("startup")
 def startup() -> None:
     # Simple auto-create tables for prototype; replace with migrations in prod.
-    from .models import rules, transaction  # noqa: F401
+    from .models import rules, transaction, user  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
 
@@ -42,7 +43,28 @@ def health() -> dict:
     return {"status": "ok"}
 
 
-app.include_router(transactions.router, prefix="/transactions", tags=["transactions"])
-app.include_router(analytics.router, prefix="/analytics", tags=["analytics"])
-app.include_router(forecast.router, prefix="", tags=["forecast"])
-app.include_router(alerts.router, prefix="/alerts", tags=["alerts"])
+app.include_router(
+    transactions.router,
+    prefix="/transactions",
+    tags=["transactions"],
+    dependencies=[Depends(verify_basic)],
+)
+app.include_router(
+    analytics.router,
+    prefix="/analytics",
+    tags=["analytics"],
+    dependencies=[Depends(verify_basic)],
+)
+app.include_router(
+    forecast.router,
+    prefix="",
+    tags=["forecast"],
+    dependencies=[Depends(verify_basic)],
+)
+app.include_router(
+    alerts.router,
+    prefix="/alerts",
+    tags=["alerts"],
+    dependencies=[Depends(verify_basic)],
+)
+app.include_router(auth_router.router, prefix="/auth", tags=["auth"])

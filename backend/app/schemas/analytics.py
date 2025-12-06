@@ -10,7 +10,8 @@ class CategoryBreakdown(BaseModel):
 class Summary(BaseModel):
     total_transactions: int
     total_amount: float
-    buffer_months: float
+    buffer_months: Optional[float] = None
+    avg_monthly_spend: Optional[float] = None
     needs_review: int
     manual_edits: int
     last_date: Optional[str]
