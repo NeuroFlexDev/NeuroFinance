@@ -186,7 +186,7 @@ def train_catboost(df: pd.DataFrame, cfg: RunConfig) -> Tuple[Dict[str, float], 
     y_pred = model.predict(test_pool)
     y_proba = model.predict_proba(test_pool)
 
-    metrics = {
+    metrics_np = {
         "macro_f1": f1_score(y_test, y_pred, average="macro"),
         "weighted_f1": f1_score(y_test, y_pred, average="weighted"),
         "accuracy": accuracy_score(y_test, y_pred),
@@ -194,6 +194,8 @@ def train_catboost(df: pd.DataFrame, cfg: RunConfig) -> Tuple[Dict[str, float], 
             y_test, y_proba, k=min(3, y_proba.shape[1])
         ),
     }
+    # Cast to built-in float to avoid YAML representer errors on numpy types
+    metrics = {k: float(v) if v is not None else None for k, v in metrics_np.items()}
 
     artifact_dir = Path("artifacts") / cfg.name
     artifact_dir.mkdir(parents=True, exist_ok=True)
