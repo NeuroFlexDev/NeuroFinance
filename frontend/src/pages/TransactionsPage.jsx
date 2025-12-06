@@ -222,10 +222,11 @@ export default function TransactionsPage({
         )}
       </div>
 
-      <table className="card table-card">
-        <thead>
-          <tr>
-            <th>Дата</th>
+      <div className="table-scroll card table-card">
+        <table>
+          <thead>
+            <tr>
+              <th>Дата</th>
             <th>RefNo</th>
             <th>Описание</th>
             <th>Вывод</th>
@@ -233,10 +234,10 @@ export default function TransactionsPage({
             <th>Баланс</th>
             <th>Категория</th>
             <th>Предсказание</th>
-          </tr>
-        </thead>
-        <tbody>
-          {page.items?.map((tx, idx) => (
+            </tr>
+          </thead>
+          <tbody>
+            {page.items?.map((tx, idx) => (
             <tr
               key={tx.id}
               className={`${tx.needs_review ? "needs-review" : ""} fade-in`}
@@ -283,9 +284,10 @@ export default function TransactionsPage({
                 </span>
               </td>
             </tr>
-          ))}
-        </tbody>
-      </table>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       <div className="pagination">
         <button
