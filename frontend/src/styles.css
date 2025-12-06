@@ -476,7 +476,7 @@ ul.list li {
 .prediction {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   background: rgba(255, 255, 255, 0.04);
   padding: 6px 10px;
   border-radius: 10px;
@@ -486,6 +486,49 @@ ul.list li {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+.cat-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+.cat-row select {
+  min-width: 180px;
+  max-width: 220px;
+  flex: 0 0 200px;
+}
+.cat-row button.primary {
+  height: 36px;
+  align-self: center;
+  white-space: nowrap;
+  width: 120px;
+  flex: 0 0 120px;
+}
+.cat-icon {
+  font-size: 13px;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  color: #04120c;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  flex-shrink: 0;
+}
+.btn-icon {
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  display: inline-block;
+  vertical-align: middle;
+}
+.cat-select {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .actions button {
   flex: 1 1 160px;

@@ -10,6 +10,19 @@ const suggested = [
   "наличные",
 ];
 
+const categoryIcon = (c) => {
+  const base = { label: "?", color: "#00a758" };
+  if (!c) return base;
+  const key = c.toLowerCase();
+  if (key.includes("food") || key.includes("проду")) return { label: "F", color: "#2bd087" };
+  if (key.includes("rent") || key.includes("аренда")) return { label: "R", color: "#f3c300" };
+  if (key.includes("transport") || key.includes("taxi")) return { label: "T", color: "#4fb1ff" };
+  if (key.includes("salary") || key.includes("salary")) return { label: "S", color: "#7dffc1" };
+  if (key.includes("shopping") || key.includes("магаз")) return { label: "S", color: "#ff9f6e" };
+  if (key.includes("misc") || key.includes("проч")) return { label: "M", color: "#b0bec5" };
+  return base;
+};
+
 export default function TransactionsPage({
   page,
   onLabel,
@@ -37,13 +50,9 @@ export default function TransactionsPage({
   }, []);
 
   const { filterCategories, labelCategories } = useMemo(() => {
-    const present = new Set(allCategories);
-    const filterCategories = Array.from(present);
-    const labelSet = new Set(filterCategories);
-    suggested.forEach((s) => labelSet.add(s));
-    const labelCategories = Array.from(labelSet);
-    return { filterCategories, labelCategories };
-  }, [page.items, allCategories]);
+    const present = Array.from(new Set(allCategories));
+    return { filterCategories: present, labelCategories: present };
+  }, [allCategories]);
 
   const totalPages = Math.ceil((page.total || 0) / page.limit || 1);
   const currentPage = Math.floor(page.offset / page.limit) + 1;
@@ -155,6 +164,16 @@ export default function TransactionsPage({
           <option value="asc">Возр.</option>
         </select>
         <button className="primary" onClick={applyFilters}>
+          <svg className="btn-icon" viewBox="0 0 24 24" aria-hidden>
+            <path
+              d="M4 5h16M8 5v6l4 4v4"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              fill="none"
+            />
+          </svg>
           Применить
         </button>
         <div className="import-export">
@@ -173,9 +192,31 @@ export default function TransactionsPage({
             }}
           />
           <button onClick={() => fileInputRef.current?.click()}>
+            <svg className="btn-icon" viewBox="0 0 24 24" aria-hidden>
+              <path
+                d="M12 3v12m0 0-5-5m5 5 5-5M5 19h14"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+              />
+            </svg>
             {fileName ? `Импорт: ${fileName}` : "Импорт CSV"}
           </button>
-          <button onClick={() => onExport?.()}>Экспорт CSV</button>
+          <button onClick={() => onExport?.()}>
+            <svg className="btn-icon" viewBox="0 0 24 24" aria-hidden>
+              <path
+                d="M12 21V9m0 0-5 5m5-5 5 5M5 5h14"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+              />
+            </svg>
+            Экспорт CSV
+          </button>
         </div>
       </div>
 
@@ -205,12 +246,42 @@ export default function TransactionsPage({
             onClick={handlePredict}
             disabled={running}
           >
+            <svg className="btn-icon" viewBox="0 0 24 24" aria-hidden>
+              <path
+                d="M5 12h14M5 12l4-4m-4 4 4 4"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+              />
+            </svg>
             {running ? "Считаем..." : "Предсказать batch"}
           </button>
           <button onClick={handleClear} disabled={running}>
+            <svg className="btn-icon" viewBox="0 0 24 24" aria-hidden>
+              <path
+                d="M4 7h16M10 11v6m4-6v6M9 7l1-3h4l1 3"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+              />
+            </svg>
             Очистить предсказания
           </button>
           <button onClick={handleDeleteAll} disabled={running}>
+            <svg className="btn-icon" viewBox="0 0 24 24" aria-hidden>
+              <path
+                d="M5 7h14M10 11v6m4-6v6M9 7l1-3h4l1 3M6 7v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+              />
+            </svg>
             Удалить все транзакции
           </button>
         </div>
@@ -250,35 +321,53 @@ export default function TransactionsPage({
               <td className="pos">{tx.deposit ?? "—"}</td>
               <td>{tx.balance ?? "—"}</td>
               <td className="actions">
-                <select
-                  value={
-                    pending?.id === tx.id ? pending.category : tx.category || ""
-                  }
-                  onChange={(e) =>
-                    setPending({ id: tx.id, category: e.target.value })
-                  }
-                >
-                  <option value="">
-                    {tx.category ? `Текущая: ${tx.category}` : "Выбрать"}
-                  </option>
-                  {labelCategories.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
+                <div className="cat-row">
+                  {(() => {
+                    const ico = categoryIcon(tx.category);
+                    return (
+                      <span className="cat-icon" style={{ background: ico.color }}>
+                        {ico.label}
+                      </span>
+                    );
+                  })()}
+                  <select
+                    value={
+                      pending?.id === tx.id ? pending.category : tx.category || ""
+                    }
+                    onChange={(e) =>
+                      setPending({ id: tx.id, category: e.target.value })
+                    }
+                  >
+                    <option value="">
+                      {tx.category ? `Текущая: ${tx.category}` : "Выбрать"}
                     </option>
-                  ))}
-                </select>
-                <button
-                  className="primary"
-                  onClick={() =>
-                    pending?.id === tx.id && onLabel(tx.id, pending.category)
-                  }
-                  disabled={!(pending?.id === tx.id && pending.category)}
-                >
-                  Сохранить
-                </button>
+                    {labelCategories.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    className="primary"
+                    onClick={() =>
+                      pending?.id === tx.id && onLabel(tx.id, pending.category)
+                    }
+                    disabled={!(pending?.id === tx.id && pending.category)}
+                  >
+                    Сохранить
+                  </button>
+                </div>
               </td>
               <td>
                 <span className="prediction">
+                  {(() => {
+                    const ico = categoryIcon(tx.predicted_category || tx.category);
+                    return (
+                      <span className="cat-icon" style={{ background: ico.color }}>
+                        {ico.label}
+                      </span>
+                    );
+                  })()}
                   {tx.predicted_category || "—"}{" "}
                   <small>({Math.round((tx.confidence || 0) * 100)}%)</small>
                 </span>
@@ -302,7 +391,17 @@ export default function TransactionsPage({
             })
           }
         >
-          ← Назад
+          <svg className="btn-icon" viewBox="0 0 24 24" aria-hidden>
+            <path
+              d="M15 6 9 12l6 6"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              fill="none"
+            />
+          </svg>
+          Назад
         </button>
         <span>
           Стр. {currentPage} / {totalPages || 1} • Всего {page.total}
@@ -319,7 +418,17 @@ export default function TransactionsPage({
             })
           }
         >
-          Вперёд →
+          Вперёд
+          <svg className="btn-icon" viewBox="0 0 24 24" aria-hidden>
+            <path
+              d="m9 6 6 6-6 6"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              fill="none"
+            />
+          </svg>
         </button>
       </div>
     </section>
