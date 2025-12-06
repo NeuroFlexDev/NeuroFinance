@@ -651,6 +651,11 @@ ul.list li {
   font-weight: 800;
   letter-spacing: 0.3px;
 }
+.rnd-grid {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 16px;
+}
 .badge.high {
   background: rgba(240, 120, 87, 0.18);
   color: #f87957;
@@ -818,6 +823,10 @@ ul.list li {
 @media (max-width: 600px) {
   .app {
     padding: 18px 14px 50px;
+  }
+  .rnd-grid {
+    display: flex;
+    flex-direction: column;
   }
   .logo {
     gap: 10px;
@@ -994,11 +1003,6 @@ ul.list li {
 .axis-label {
   fill: var(--muted);
   font-size: 8px;
-}
-.rnd-grid {
-  display: grid;
-  grid-template-columns: minmax(240px, 320px) 1fr;
-  gap: 16px;
 }
 .rnd-menu {
   display: flex;
