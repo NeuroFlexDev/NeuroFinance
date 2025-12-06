@@ -6,6 +6,7 @@ import AnalyticsPage from "./pages/AnalyticsPage";
 import ForecastPage from "./pages/ForecastPage";
 import AlertsPage from "./pages/AlertsPage";
 import RnDPage from "./pages/RnDPage";
+import brandLogo from "./assets/centerinvest-logo.svg";
 
 const tabs = ["Транзакции", "Аналитика", "Прогноз", "Оповещения", "R&D"];
 
@@ -114,8 +115,11 @@ export default function App() {
     <div className="app">
       <header>
         <div className="logo">
-          <span className="dot" />
-          <h1>NeuroFlex Финансы</h1>
+          <img className="brand-mark" src={brandLogo} alt="Центр-инвест" />
+          <div>
+            <h1>NeuroFlex Финансы</h1>
+            <p className="logo-subtitle">Совместно с Банком Центр-инвест</p>
+          </div>
         </div>
         <nav>
           {tabs.map((t) => (

@@ -98,7 +98,10 @@ export default function AnalyticsPage({ data, forecast }) {
     <section>
       <div className="section-header">
         <div>
-          <h2>Аналитика</h2>
+          <h2>
+            <span className="icon-badge">AI</span>
+            Аналитика
+          </h2>
           <p>
             Графики, статистика, прогнозы, интерактивная интерпретация и
             геймификация.
@@ -109,7 +112,10 @@ export default function AnalyticsPage({ data, forecast }) {
 
       <div className="analytics-grid">
         <div className="card gradient tile">
-          <h3>Общие KPI</h3>
+          <h3>
+            <span className="icon-badge">K</span>
+            Общие KPI
+          </h3>
           <div className="stats">
             <div>
               <div className="muted">Всего транзакций</div>
@@ -204,7 +210,10 @@ export default function AnalyticsPage({ data, forecast }) {
       {/* Recharts блоки (актуальные графики) */}
       <div className="analytics-grid">
         <div className="card gradient tile wide">
-          <h3>Баланс + прогноз (Recharts)</h3>
+          <h3>
+            <span className="icon-badge">P</span>
+            Баланс + прогноз (Recharts)
+          </h3>
           <div className="chart-block">
             <ResponsiveContainer width="100%" height={340}>
               <AreaChart data={mergedSeries} margin={{ top: 10, right: 40, left: 16, bottom: 24 }}>

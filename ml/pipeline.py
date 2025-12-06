@@ -18,7 +18,7 @@ from sklearn.compose import ColumnTransformer
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score, f1_score, top_k_accuracy_score
+from sklearn.metrics import accuracy_score, f1_score, top_k_accuracy_score, confusion_matrix
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
@@ -35,6 +35,33 @@ class RunConfig:
 def load_config(path: Path) -> RunConfig:
     data = yaml.safe_load(path.read_text())
     return RunConfig(**data)
+
+
+def compute_metrics(y_true, y_pred, y_proba):
+    metrics_np = {
+        "macro_f1": f1_score(y_true, y_pred, average="macro"),
+        "weighted_f1": f1_score(y_true, y_pred, average="weighted"),
+        "accuracy": accuracy_score(y_true, y_pred),
+        "top3_accuracy": top_k_accuracy_score(
+            y_true, y_proba, k=min(3, y_proba.shape[1])
+        ),
+    }
+    return {k: float(v) if v is not None else None for k, v in metrics_np.items()}
+
+
+def save_confusion(y_true, y_pred, artifact_dir: Path, run_name: str):
+    labels_sorted = sorted(list(set(y_true) | set(y_pred)))
+    cm = confusion_matrix(y_true, y_pred, labels=labels_sorted)
+    cm_path = artifact_dir / f"{run_name}_confusion.csv"
+    cm_df = pd.DataFrame(cm, index=labels_sorted, columns=labels_sorted)
+    cm_df.to_csv(cm_path)
+
+
+def save_artifacts(model, artifact_dir: Path, metrics: Dict[str, float], y_true, y_pred, run_name: str):
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+    joblib.dump(model, artifact_dir / "model.joblib")
+    save_confusion(y_true, y_pred, artifact_dir, run_name)
+    (artifact_dir / "metrics.yaml").write_text(yaml.safe_dump(metrics))
 
 
 # ---------------- Classification ----------------
@@ -64,7 +91,15 @@ def train_rules_linear(df: pd.DataFrame, cfg: RunConfig) -> Tuple[Dict[str, floa
     numeric_fields = cfg.params.get("numeric_fields", ["withdrawal", "deposit", "balance"])
     target = "category"
 
-    df = df.dropna(subset=[target])
+    df = df.dropna(subset=[target]).copy()
+    if text_field not in df.columns:
+        df[text_field] = ""
+    else:
+        df[text_field] = df[text_field].fillna("").astype(str)
+    for col in numeric_fields:
+        if col not in df.columns:
+            df[col] = 0
+
     X_train, X_test, y_train, y_test = train_test_split(df, df[target], test_size=0.2, stratify=df[target], random_state=42)
 
     text_transformer = TfidfVectorizer(max_features=cfg.params.get("tfidf_max_features", 20000), ngram_range=(1, 2))
@@ -86,16 +121,9 @@ def train_rules_linear(df: pd.DataFrame, cfg: RunConfig) -> Tuple[Dict[str, floa
 
     y_pred = pipe.predict(X_test)
     y_proba = pipe.predict_proba(X_test)
-    metrics = {
-        "macro_f1": f1_score(y_test, y_pred, average="macro"),
-        "weighted_f1": f1_score(y_test, y_pred, average="weighted"),
-        "accuracy": accuracy_score(y_test, y_pred),
-        "top3_accuracy": top_k_accuracy_score(y_test, y_proba, k=min(3, y_proba.shape[1])),
-    }
+    metrics = compute_metrics(y_test, y_pred, y_proba)
     artifact_dir = Path("artifacts") / cfg.name
-    artifact_dir.mkdir(parents=True, exist_ok=True)
-    joblib.dump(pipe, artifact_dir / "model.joblib")
-    (artifact_dir / "metrics.yaml").write_text(yaml.safe_dump(metrics))
+    save_artifacts(pipe, artifact_dir, metrics, y_test, y_pred, cfg.name)
     return metrics, str(artifact_dir)
 
 
@@ -186,38 +214,191 @@ def train_catboost(df: pd.DataFrame, cfg: RunConfig) -> Tuple[Dict[str, float], 
     y_pred = model.predict(test_pool)
     y_proba = model.predict_proba(test_pool)
 
-    metrics_np = {
-        "macro_f1": f1_score(y_test, y_pred, average="macro"),
-        "weighted_f1": f1_score(y_test, y_pred, average="weighted"),
-        "accuracy": accuracy_score(y_test, y_pred),
-        "top3_accuracy": top_k_accuracy_score(
-            y_test, y_proba, k=min(3, y_proba.shape[1])
-        ),
-    }
-    # Cast to built-in float to avoid YAML representer errors on numpy types
-    metrics = {k: float(v) if v is not None else None for k, v in metrics_np.items()}
-
     artifact_dir = Path("artifacts") / cfg.name
     artifact_dir.mkdir(parents=True, exist_ok=True)
     model.save_model(artifact_dir / "model.cbm")
+    metrics = compute_metrics(y_test, y_pred, y_proba)
     (artifact_dir / "feature_cols.yaml").write_text(yaml.safe_dump({"features": feature_cols, "text_idx": text_feature_idx}))
+    save_confusion(y_test, y_pred, artifact_dir, cfg.name)
     (artifact_dir / "metrics.yaml").write_text(yaml.safe_dump(metrics))
     return metrics, str(artifact_dir)
 
 
 def train_transformer(df: pd.DataFrame, cfg: RunConfig) -> Tuple[Dict[str, float], str]:
-    # Placeholder for transformer finetune (e.g., HuggingFace Trainer)
-    raise NotImplementedError("Transformer finetune pipeline to be implemented")
+    """
+    Lightweight Transformer encoder (frozen) + LogisticRegression head.
+    """
+    import torch
+    from transformers import AutoModel, AutoTokenizer
+
+    target = "category"
+    text_field = cfg.params.get("text_field", "description")
+    numeric_fields = cfg.params.get("numeric_fields", ["withdrawal", "deposit", "balance"])
+    model_name = cfg.params.get("model_name", "distilbert-base-uncased")
+    max_length = cfg.params.get("max_length", 64)
+
+    df = df.dropna(subset=[target]).copy()
+    if text_field not in df.columns:
+        raise ValueError(f"Text field {text_field} not in dataset")
+    df[text_field] = df[text_field].fillna("").astype(str)
+
+    tokenizer = AutoTokenizer.from_pretrained(model_name)
+    encoder = AutoModel.from_pretrained(model_name)
+    encoder.eval()
+
+    def embed(texts: List[str]) -> np.ndarray:
+        with torch.no_grad():
+            toks = tokenizer(
+                texts,
+                padding=True,
+                truncation=True,
+                max_length=max_length,
+                return_tensors="pt",
+            )
+            outputs = encoder(**toks)
+            # mean pooling
+            last_hidden = outputs.last_hidden_state
+            mask = toks.attention_mask.unsqueeze(-1)
+            summed = (last_hidden * mask).sum(dim=1)
+            counts = mask.sum(dim=1).clamp(min=1)
+            return (summed / counts).cpu().numpy()
+
+    text_embeddings = embed(df[text_field].tolist())
+
+    num_data = pd.DataFrame()
+    for col in numeric_fields:
+        if col in df.columns:
+            num_data[col] = pd.to_numeric(df[col], errors="coerce").fillna(0)
+    scaler = None
+    if num_data.empty:
+        feats = text_embeddings
+    else:
+        scaler = StandardScaler()
+        num_scaled = scaler.fit_transform(num_data)
+        feats = np.hstack([text_embeddings, num_scaled])
+
+    y = df[target].astype(str)
+    X_train, X_test, y_train, y_test = train_test_split(
+        feats, y, test_size=0.2, stratify=y, random_state=42
+    )
+    clf = LogisticRegression(max_iter=300, n_jobs=-1, class_weight="balanced", multi_class="auto")
+    clf.fit(X_train, y_train)
+    y_pred = clf.predict(X_test)
+    y_proba = clf.predict_proba(X_test)
+
+    metrics = compute_metrics(y_test, y_pred, y_proba)
+    artifact_dir = Path("artifacts") / cfg.name
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+    joblib.dump(
+        {
+            "tokenizer": tokenizer,
+            "encoder": encoder,
+            "scaler_cols": list(num_data.columns),
+            "scaler": scaler,
+            "clf": clf,
+            "text_dim": text_embeddings.shape[1],
+        },
+        artifact_dir / "model.joblib",
+    )
+    save_confusion(y_test, y_pred, artifact_dir, cfg.name)
+    (artifact_dir / "metrics.yaml").write_text(yaml.safe_dump(metrics))
+    return metrics, str(artifact_dir)
 
 
 def train_embedding_knn(df: pd.DataFrame, cfg: RunConfig) -> Tuple[Dict[str, float], str]:
-    # Placeholder for embedding encoder + kNN/Faiss
-    raise NotImplementedError("Embedding + kNN pipeline to be implemented")
+    from sentence_transformers import SentenceTransformer
+    from sklearn.neighbors import KNeighborsClassifier
+
+    target = "category"
+    text_field = cfg.params.get("text_field", "description")
+    k = cfg.params.get("k", 5)
+    model_name = cfg.params.get("model_name", "sentence-transformers/all-MiniLM-L6-v2")
+
+    df = df.dropna(subset=[target]).copy()
+    if text_field not in df.columns:
+        raise ValueError(f"Text field {text_field} not in dataset")
+    df[text_field] = df[text_field].fillna("").astype(str)
+
+    encoder = SentenceTransformer(model_name)
+    embeddings = encoder.encode(df[text_field].tolist(), show_progress_bar=False, convert_to_numpy=True)
+    y = df[target].astype(str)
+
+    X_train, X_test, y_train, y_test = train_test_split(
+        embeddings, y, test_size=0.2, stratify=y, random_state=42
+    )
+    knn = KNeighborsClassifier(n_neighbors=min(k, len(X_train)), metric="cosine")
+    knn.fit(X_train, y_train)
+    y_pred = knn.predict(X_test)
+    y_proba = knn.predict_proba(X_test)
+
+    metrics = compute_metrics(y_test, y_pred, y_proba)
+    artifact_dir = Path("artifacts") / cfg.name
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+    joblib.dump({"encoder": encoder, "knn": knn}, artifact_dir / "model.joblib")
+    save_confusion(y_test, y_pred, artifact_dir, cfg.name)
+    (artifact_dir / "metrics.yaml").write_text(yaml.safe_dump(metrics))
+    return metrics, str(artifact_dir)
 
 
 def train_llm_distill(df: pd.DataFrame, cfg: RunConfig) -> Tuple[Dict[str, float], str]:
-    # Placeholder for LLM pseudo-label + distillation flow
-    raise NotImplementedError("LLM distillation pipeline to be implemented")
+    """
+    Simple pseudo-label distillation: use rules_linear to create soft labels on full data,
+    then train LogisticRegression on TF-IDF with those pseudo labels (ignoring ground truth).
+    """
+    text_field = cfg.params.get("text_field", "description")
+    numeric_fields = cfg.params.get("numeric_fields", ["withdrawal", "deposit", "balance"])
+    target = "category"
+
+    df = df.copy()
+    df[text_field] = df[text_field].fillna("").astype(str)
+    for col in numeric_fields:
+        if col not in df.columns:
+            df[col] = 0
+
+    # Train teacher (rules_linear-style) on available labels
+    teacher_cfg = RunConfig(
+        name=f"{cfg.name}_teacher",
+        task="classify",
+        variant="rules_linear",
+        params={
+            "text_field": text_field,
+            "numeric_fields": numeric_fields,
+            "tfidf_max_features": cfg.params.get("tfidf_max_features", 20000),
+        },
+    )
+    metrics_teacher, teacher_art = train_rules_linear(df.dropna(subset=[target]), teacher_cfg)
+    teacher_model = joblib.load(Path(teacher_art) / "model.joblib")
+
+    # Pseudo-label all rows
+    pseudo_labels = teacher_model.predict(df[[text_field] + numeric_fields])
+
+    text_transformer = TfidfVectorizer(max_features=cfg.params.get("tfidf_max_features", 20000), ngram_range=(1, 2))
+    numeric_transformer = Pipeline(
+        steps=[
+            ("imputer", SimpleImputer(strategy="median")),
+            ("scaler", StandardScaler()),
+        ]
+    )
+    preprocessor = ColumnTransformer(
+        transformers=[
+            ("text", text_transformer, text_field),
+            ("num", numeric_transformer, numeric_fields),
+        ]
+    )
+    student = LogisticRegression(max_iter=200, n_jobs=-1, class_weight="balanced")
+    pipe = Pipeline(steps=[("preprocess", preprocessor), ("clf", student)])
+
+    X_train, X_test, y_train, y_test = train_test_split(df, pseudo_labels, test_size=0.2, stratify=pseudo_labels, random_state=42)
+    pipe.fit(X_train, y_train)
+    y_pred = pipe.predict(X_test)
+    y_proba = pipe.predict_proba(X_test)
+
+    metrics = compute_metrics(y_test, y_pred, y_proba)
+    artifact_dir = Path("artifacts") / cfg.name
+    save_artifacts(pipe, artifact_dir, metrics, y_test, y_pred, cfg.name)
+    # keep teacher metrics too
+    (artifact_dir / "teacher_metrics.yaml").write_text(yaml.safe_dump(metrics_teacher))
+    return metrics, str(artifact_dir)
 
 
 def run_classification(cfg: RunConfig) -> Dict[str, Any]:
