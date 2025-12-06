@@ -752,157 +752,6 @@ ul.list li {
   align-items: start;
 }
 
-/* ---------------- Responsive ---------------- */
-@media (min-width: 1300px) {
-  .app {
-    max-width: 1360px;
-    padding: 48px 40px 100px;
-  }
-  .analytics-grid {
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-    gap: 24px;
-  }
-  .forecast-grid {
-    grid-template-columns: 2fr 1fr 1fr;
-    gap: 20px;
-  }
-}
-
-@media (max-width: 900px) {
-  .app {
-    padding: 24px 18px 60px;
-  }
-  header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 14px;
-  }
-  nav {
-    width: 100%;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-  }
-  nav button {
-    flex: 1 1 140px;
-    text-align: center;
-    margin: 4px;
-  }
-  .analytics-grid,
-  .forecast-grid {
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  }
-  .chart-block {
-    height: 260px;
-  }
-  .line-chart {
-    height: 260px;
-  }
-  .table-controls {
-    flex-wrap: wrap;
-  }
-  .table-controls input {
-    flex: 1 1 100%;
-  }
-  .forecast-table-wrap {
-    max-height: none;
-  }
-  .rnd-grid {
-    grid-template-columns: 1fr;
-    gap: 14px;
-  }
-  .rnd-menu {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
-  .rnd-menu button {
-    flex: 1 1 200px;
-  }
-  .mini-chart {
-    height: 120px;
-  }
-}
-
-@media (max-width: 600px) {
-  .app {
-    padding: 18px 14px 50px;
-  }
-  .rnd-grid {
-    display: flex;
-    flex-direction: column;
-  }
-  .logo {
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-  h1 {
-    font-size: 20px;
-  }
-  .brand-mark {
-    max-height: 64px;
-    padding: 6px;
-  }
-  .chart-block {
-    min-height: 240px;
-  }
-  .line-chart {
-    height: 220px;
-  }
-  .section-header {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .controls,
-  .table-controls {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .controls input,
-  .table-controls input,
-  .table-controls select,
-  .table-controls button {
-    width: 100%;
-  }
-  .pagination {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 10px;
-  }
-  .forecast-grid {
-    grid-template-columns: 1fr;
-  }
-  .forecast-table td,
-  .forecast-table th {
-    padding: 10px 8px;
-  }
-  .kpi-grid {
-    grid-template-columns: 1fr;
-  }
-  .forecast-table {
-    min-width: 100%;
-    font-size: 13px;
-  }
-  .table-scroll table {
-    min-width: 100%;
-  }
-  .forecast-table-wrap {
-    overflow-x: auto;
-  }
-  .table-controls input,
-  .table-controls select,
-  .table-controls button {
-    width: 100%;
-    flex: 1 1 100%;
-  }
-  .import-export {
-    width: 100%;
-  }
-  .controls input {
-    width: 100%;
-  }
-  nav button {
-    padding: 10px;
-  }
-}
 .forecast-grid .tile.wide {
   grid-column: span 2;
   min-height: 300px;
@@ -1253,4 +1102,160 @@ section[id] {
 }
 .toast-body {
   color: var(--muted);
+}
+
+
+/* ---------------- Responsive ---------------- */
+@media (min-width: 1300px) {
+  .app {
+    max-width: 1360px;
+    padding: 48px 40px 100px;
+  }
+  .analytics-grid {
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 24px;
+  }
+  .forecast-grid {
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 20px;
+  }
+}
+
+@media (max-width: 900px) {
+  .app {
+    padding: 24px 18px 60px;
+  }
+  header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+  nav {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  nav button {
+    flex: 1 1 140px;
+    text-align: center;
+    margin: 4px;
+  }
+  .analytics-grid,
+  .forecast-grid {
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  }
+  .chart-block {
+    height: 260px;
+  }
+  .line-chart {
+    height: 260px;
+  }
+  .table-controls {
+    flex-wrap: wrap;
+  }
+  .table-controls input {
+    flex: 1 1 100%;
+  }
+  .forecast-table-wrap {
+    max-height: none;
+  }
+  .rnd-grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .rnd-menu {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .rnd-menu button {
+    flex: 1 1 200px;
+  }
+  .mini-chart {
+    height: 120px;
+  }
+}
+
+@media (max-width: 600px) {
+  .app {
+    padding: 18px 14px 50px;
+  }
+  .stats {
+    grid-template-columns: 1fr;
+  }
+  .rnd-grid {
+    display: flex;
+    flex-direction: column;
+  }
+  .logo {
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  h1 {
+    font-size: 20px;
+  }
+  .brand-mark {
+    max-height: 64px;
+    padding: 6px;
+  }
+  .chart-block {
+    min-height: 240px;
+  }
+  .line-chart {
+    height: 220px;
+  }
+  .section-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .controls,
+  .table-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .controls input,
+  .table-controls input,
+  .table-controls select,
+  .table-controls button {
+    width: 100%;
+  }
+  .pagination {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .forecast-grid {
+    grid-template-columns: 1fr;
+  }
+  .forecast-table td,
+  .forecast-table th {
+    padding: 10px 8px;
+  }
+  .kpi-grid {
+    grid-template-columns: 1fr;
+  }
+  .forecast-table {
+    min-width: 100%;
+    font-size: 13px;
+  }
+  .table-scroll table {
+    min-width: 100%;
+  }
+  .forecast-table-wrap {
+    overflow-x: auto;
+  }
+  .table-controls input,
+  .table-controls select,
+  .table-controls button {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+  .import-export {
+    width: 100%;
+  }
+  .controls input {
+    width: 100%;
+  }
+  nav button {
+    padding: 10px;
+  }
 }
