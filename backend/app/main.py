@@ -4,7 +4,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from .core.database import Base, engine
 from .routers import analytics, alerts, forecast, transactions
 
-app = FastAPI(title="NeuroFlex Finance API", version="0.1.0")
+app = FastAPI(
+    title="NeuroFlex Finance API",
+    version="0.1.0",
+    docs_url="/api/docs",
+    openapi_url="/api/openapi.json",
+    redoc_url="/api/redoc",
+)
 
 # CORS for local dev frontend
 app.add_middleware(
@@ -16,6 +22,7 @@ app.add_middleware(
         "http://127.0.0.1:5178",
         "http://localhost:8000",
         "http://127.0.0.1:8000",
+        "https://finance.neuroflex.ru",
     ],
     allow_credentials=False,
     allow_methods=["*"],
