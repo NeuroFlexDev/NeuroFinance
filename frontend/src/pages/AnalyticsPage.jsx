@@ -145,13 +145,12 @@ export default function AnalyticsPage({ data, forecast }) {
             <span className="info-icon" title="Подсказки по разделу">
               i
               <span className="tooltip">
-                Здесь собраны все ключевые индикаторы: баланс и прогноз, подушка, расходы и предупреждения. Наведите на элементы или легенду, чтобы увидеть детали, скрывайте серии на графике кликом по легенде.
+                Здесь собраны все ключевые показатели: баланс и прогноз, подушка, расходы и предупреждения. Наводите на элементы или легенду, чтобы увидеть детали, и нажимайте на легенду, чтобы скрыть линии.
               </span>
             </span>
           </h2>
           <p>
-            Графики, прогноз и подсказки: что происходит с балансом, подушкой и
-            куда уходят деньги. Нажмите на легенду, чтобы скрыть серии.
+            Графики и прогнозы о том, что происходит с балансом и подушкой, куда уходят деньги. Легенда на графике выключает/включает линии.
           </p>
         </div>
         <div className="pill soft">Актуальные данные</div>
@@ -161,11 +160,11 @@ export default function AnalyticsPage({ data, forecast }) {
         <div className="card gradient tile">
           <h3>
             <span className="icon-badge">K</span>
-            Общие KPI
+            Ключевые показатели
             <span className="info-icon">
               i
               <span className="tooltip">
-                Подушка в месяцах показывает запас прочности при текущих расходах. KPI дают быстрый обзор состояния.
+                Подушка в месяцах показывает запас прочности при текущих расходах. Здесь быстрый обзор состояния.
               </span>
             </span>
           </h3>
@@ -175,7 +174,7 @@ export default function AnalyticsPage({ data, forecast }) {
               <strong>{totalTx}</strong>
             </div>
             <div>
-              <div className="muted">Баланс / нетто</div>
+              <div className="muted">Баланс</div>
               <strong>{net.toLocaleString()}</strong>
             </div>
             <div>
@@ -189,7 +188,7 @@ export default function AnalyticsPage({ data, forecast }) {
               <strong>{manualEdits}</strong>
             </div>
             <div>
-              <div className="muted">Needs review</div>
+              <div className="muted">Требует проверки</div>
               <strong>{needsReview}</strong>
             </div>
             <div>
@@ -206,25 +205,25 @@ export default function AnalyticsPage({ data, forecast }) {
             <span className="info-icon">
               i
               <span className="tooltip">
-                Δ — разница начала и конца прогноза; CI — доверительный интервал модели.
+                Изменение — разница начала и конца прогноза. Доверительный интервал показывает границы модели.
               </span>
             </span>
           </h3>
           <div className="quick-forecast">
             <div>
-              <div className="muted">Δ прогноза</div>
+              <div className="muted">Изменение прогноза</div>
               <strong className={forecastDelta >= 0 ? "pos" : "neg"}>
                 {forecastDelta !== null ? forecastDelta.toLocaleString() : "—"}
               </strong>
             </div>
             <div>
-              <div className="muted">Конец горизонта</div>
+              <div className="muted">Конец периода</div>
               <strong>
                 {forecastSeries?.[forecastSeries.length - 1]?.date || "—"}
               </strong>
             </div>
             <div>
-              <div className="muted">CI (min / max)</div>
+              <div className="muted">Диапазон (min / max)</div>
               <strong>
                 {forecastSeries?.[0]?.lower !== undefined
                   ? `${Math.round(forecastSeries[0].lower)} / ${Math.round(
@@ -242,7 +241,7 @@ export default function AnalyticsPage({ data, forecast }) {
               </strong>
             </div>
             <div>
-              <div className="muted">+1 месяц</div>
+              <div className="muted">Через месяц</div>
               <strong>
                 {horizonSnap.month?.forecast !== undefined
                   ? `${Math.round(horizonSnap.month.forecast).toLocaleString()} ₽`
@@ -250,48 +249,13 @@ export default function AnalyticsPage({ data, forecast }) {
               </strong>
             </div>
             <div>
-              <div className="muted">+1 год</div>
+              <div className="muted">Через год</div>
               <strong>
                 {horizonSnap.year?.forecast !== undefined
                   ? `${Math.round(horizonSnap.year.forecast).toLocaleString()} ₽`
                   : "—"}
               </strong>
             </div>
-          </div>
-          <div className="mini-chart">
-            <ResponsiveContainer width="100%" height={120}>
-              <AreaChart data={mergedSeries.slice(-30)}>
-                <CartesianGrid stroke="rgba(255,255,255,0.08)" />
-                <XAxis dataKey="date" hide />
-                <YAxis hide />
-                <defs>
-                  <linearGradient id="miniArea" x1="0" x2="0" y1="0" y2="1">
-                    <stop offset="0%" stopColor="rgba(55,255,155,0.3)" />
-                    <stop offset="100%" stopColor="rgba(55,255,155,0.05)" />
-                  </linearGradient>
-                </defs>
-                <Area
-                  type="monotone"
-                  dataKey="balance"
-                  stroke="#37ff9b"
-                  fill="url(#miniArea)"
-                  strokeWidth={2}
-                  dot={false}
-                  connectNulls
-                />
-                {showForecast && (
-                  <Line
-                    type="monotone"
-                    dataKey="forecast"
-                    stroke="#f3c300"
-                    strokeDasharray="5 5"
-                    strokeWidth={2}
-                    dot={false}
-                    connectNulls
-                  />
-                )}
-              </AreaChart>
-            </ResponsiveContainer>
           </div>
         </div>
 
@@ -326,106 +290,64 @@ export default function AnalyticsPage({ data, forecast }) {
 
       </div>
 
-      <div className="card controls">
-        <div className="filter-group">
-          <label>Категория</label>
-          <select
-            value={filterCategory}
-            onChange={(e) => setFilterCategory(e.target.value)}
-          >
-            {categoryOptions.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="filter-group">
-          <label>Период</label>
-          <select
-            value={timeFrame}
-            onChange={(e) => setTimeFrame(e.target.value)}
-          >
-            <option value="all">Весь период</option>
-            <option value="90">90 дней</option>
-            <option value="30">30 дней</option>
-          </select>
-        </div>
-        <div className="filter-group">
-          <label>Тип графика</label>
-          <select
-            value={chartType}
-            onChange={(e) => setChartType(e.target.value)}
-          >
-            <option value="line">Линия</option>
-            <option value="area">Площадь</option>
-            <option value="bars">Столбцы</option>
-          </select>
-        </div>
-        <div className="filter-group toggle">
-          <label>Прогноз</label>
-          <input
-            type="checkbox"
-            checked={showForecast}
-            onChange={(e) => setShowForecast(e.target.checked)}
-          />
-        </div>
-      </div>
-
       {/* Recharts блоки (актуальные графики) */}
       <div className="analytics-grid">
         <div className="card gradient tile wide">
           <h3>
             <span className="icon-badge">P</span>
-            Баланс + прогноз (Recharts)
+            История баланса и прогноз
           </h3>
           <div className="chart-block">
-            <ResponsiveContainer width="100%" height={340}>
-              <AreaChart data={mergedSeries} margin={{ top: 10, right: 40, left: 16, bottom: 24 }}>
-                <defs>
-                  <linearGradient id="areaFill" x1="0" x2="0" y1="0" y2="1">
-                    <stop offset="0%" stopColor="rgba(55,255,155,0.35)" />
-                    <stop offset="100%" stopColor="rgba(55,255,155,0.05)" />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid stroke="rgba(255,255,255,0.08)" />
-                <XAxis dataKey="date" tick={{ fill: "#cde7d4" }} tickMargin={12} minTickGap={28} angle={-10} dy={10} />
-                <YAxis tick={{ fill: "#cde7d4" }} tickMargin={12} width={70} />
-                <Tooltip
-                  contentStyle={{ background: "rgba(12,25,18,0.92)", border: "1px solid rgba(255,255,255,0.12)" }}
-                  labelStyle={{ color: "#e5ffe9", fontWeight: 600 }}
-                  formatter={(value, name) => [
-                    value?.toLocaleString?.() ?? value,
-                    name === "balance" ? "Баланс" : "Прогноз",
-                  ]}
-                />
-                <Legend />
-                <Area
-                  type="monotone"
-                  dataKey="balance"
-                  stroke="#37ff9b"
-                  fill="url(#areaFill)"
-                  strokeWidth={3}
-                  dot={{ r: 3, fill: "#37ff9b", strokeWidth: 0 }}
-                  activeDot={{ r: 5, stroke: "#0f1f17", strokeWidth: 2 }}
-                  name="Баланс"
-                  connectNulls
-                />
-                {showForecast && (
-                  <Line
+            {hasChartData ? (
+              <ResponsiveContainer width="100%" height={340}>
+                <AreaChart data={mergedSeries} margin={{ top: 10, right: 40, left: 16, bottom: 24 }}>
+                  <defs>
+                    <linearGradient id="areaFill" x1="0" x2="0" y1="0" y2="1">
+                      <stop offset="0%" stopColor="rgba(55,255,155,0.35)" />
+                      <stop offset="100%" stopColor="rgba(55,255,155,0.05)" />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid stroke="rgba(255,255,255,0.08)" />
+                  <XAxis dataKey="date" tick={{ fill: "#cde7d4" }} tickMargin={12} minTickGap={28} angle={-10} dy={10} />
+                  <YAxis tick={{ fill: "#cde7d4" }} tickMargin={12} width={70} />
+                  <Tooltip
+                    contentStyle={{ background: "rgba(12,25,18,0.92)", border: "1px solid rgba(255,255,255,0.12)" }}
+                    labelStyle={{ color: "#e5ffe9", fontWeight: 600 }}
+                    formatter={(value, name) => [
+                      value?.toLocaleString?.() ?? value,
+                      name === "balance" ? "Баланс" : "Прогноз",
+                    ]}
+                  />
+                  <Legend />
+                  <Area
                     type="monotone"
-                    dataKey="forecast"
-                    stroke="#f3c300"
-                    strokeDasharray="4 4"
+                    dataKey="balance"
+                    stroke="#37ff9b"
+                    fill="url(#areaFill)"
                     strokeWidth={3}
-                    dot={{ r: 4, fill: "#f3c300", strokeWidth: 0 }}
-                    activeDot={{ r: 6, stroke: "#0f1f17", strokeWidth: 2 }}
-                    name="Прогноз"
+                    dot={{ r: 3, fill: "#37ff9b", strokeWidth: 0 }}
+                    activeDot={{ r: 5, stroke: "#0f1f17", strokeWidth: 2 }}
+                    name="Баланс"
                     connectNulls
                   />
-                )}
-              </AreaChart>
-            </ResponsiveContainer>
+                  {showForecast && (
+                    <Line
+                      type="monotone"
+                      dataKey="forecast"
+                      stroke="#f3c300"
+                      strokeDasharray="4 4"
+                      strokeWidth={3}
+                      dot={{ r: 4, fill: "#f3c300", strokeWidth: 0 }}
+                      activeDot={{ r: 6, stroke: "#0f1f17", strokeWidth: 2 }}
+                      name="Прогноз"
+                      connectNulls
+                    />
+                  )}
+                </AreaChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="muted no-data">Нет данных для графика</div>
+            )}
           </div>
         </div>
         <div className="card gradient tile">
@@ -444,41 +366,6 @@ export default function AnalyticsPage({ data, forecast }) {
                 <Legend />
                 <Bar dataKey="amount" fill="#37ff9b" radius={[6, 6, 0, 0]} />
               </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-        <div className="card gradient tile">
-          <h3>Топ-5 (Pie)</h3>
-          <div className="chart-block">
-            <ResponsiveContainer width="100%" height={280}>
-              <PieChart>
-                <Pie
-                  data={topCategories}
-                  dataKey="share"
-                  nameKey="category"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={50}
-                  outerRadius={80}
-                  paddingAngle={2}
-                  label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                >
-                  {topCategories.map((_, idx) => (
-                    <Cell
-                      key={idx}
-                      fill={["#37ff9b", "#0fb36b", "#7dffc1", "#2bd087", "#1a7a4f"][idx % 5]}
-                    />
-                  ))}
-                </Pie>
-                <Tooltip
-                  contentStyle={{ background: "rgba(12,25,18,0.92)", border: "1px solid rgba(255,255,255,0.12)" }}
-                  labelStyle={{ color: "#e5ffe9", fontWeight: 600 }}
-                  formatter={(value, name, { payload }) => [
-                    `${value}%`,
-                    `${payload.category} (${Math.round(payload.amount).toLocaleString()} ₽)`,
-                  ]}
-                />
-              </PieChart>
             </ResponsiveContainer>
           </div>
         </div>
