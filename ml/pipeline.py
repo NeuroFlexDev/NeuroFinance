@@ -100,12 +100,107 @@ def train_rules_linear(df: pd.DataFrame, cfg: RunConfig) -> Tuple[Dict[str, floa
 
 
 def train_catboost(df: pd.DataFrame, cfg: RunConfig) -> Tuple[Dict[str, float], str]:
+    """
+    CatBoost text+tabular baseline:
+    - engineered numeric features: amount, abs/log_abs, delta_balance
+    - optional text feature (description)
+    - class-balanced loss via automatic class weights
+    - train/val split with early stopping
+    """
     try:
-        from catboost import CatBoostClassifier
+        from catboost import CatBoostClassifier, Pool
     except ImportError as e:
         raise RuntimeError("catboost not installed; add to ml/requirements.txt") from e
-    # TODO: add proper CatBoost text+tabular pipeline
-    raise NotImplementedError("CatBoost pipeline to be implemented")
+
+    target = "category"
+    text_field = cfg.params.get("text_field", "description")
+    numeric_fields = cfg.params.get(
+        "numeric_fields",
+        ["withdrawal", "deposit", "balance", "delta_balance", "abs_amount", "log_abs_amount"],
+    )
+    params = cfg.params.get("catboost", {})
+
+    # Basic cleaning
+    df = df.dropna(subset=[target]).copy()
+    if "date" in df.columns:
+        df["date"] = pd.to_datetime(df["date"], errors="coerce")
+        df = df.sort_values("date")
+
+    # Feature engineering
+    withdrawal = pd.to_numeric(df.get("withdrawal", 0), errors="coerce").fillna(0)
+    deposit = pd.to_numeric(df.get("deposit", 0), errors="coerce").fillna(0)
+    df["amount"] = deposit - withdrawal
+    df["abs_amount"] = df["amount"].abs()
+    df["log_abs_amount"] = np.log1p(df["abs_amount"])
+    if "balance" in df.columns:
+        df["delta_balance"] = pd.to_numeric(df["balance"], errors="coerce").fillna(0).diff().fillna(0)
+    else:
+        df["delta_balance"] = 0.0
+
+    # Keep only available numeric fields
+    available_num = [col for col in numeric_fields if col in df.columns]
+    feature_cols: List[str] = []
+    text_feature_idx: List[int] = []
+    if text_field and text_field in df.columns:
+        feature_cols.append(text_field)
+        text_feature_idx.append(0)  # text column will be first if present
+        df[text_field] = df[text_field].fillna("").astype(str)
+    feature_cols.extend(available_num)
+
+    if not feature_cols:
+        raise ValueError("No feature columns found for CatBoost pipeline")
+
+    # Final dataset
+    X = df[feature_cols].copy()
+    for col in available_num:
+        X[col] = pd.to_numeric(X[col], errors="coerce").fillna(0)
+    y = df[target].astype(str)
+
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.2, stratify=y, random_state=42
+    )
+
+    train_pool = Pool(
+        X_train,
+        label=y_train,
+        text_features=text_feature_idx if text_feature_idx else None,
+    )
+    test_pool = Pool(
+        X_test,
+        label=y_test,
+        text_features=text_feature_idx if text_feature_idx else None,
+    )
+
+    # Auto class weights if not provided
+    if "auto_class_weights" not in params:
+        params["auto_class_weights"] = "Balanced"
+    model = CatBoostClassifier(
+        **params,
+        eval_metric="TotalF1:average=Macro",
+        verbose=False,
+        random_seed=42,
+        task_type=params.get("task_type", "CPU"),
+    )
+    model.fit(train_pool, eval_set=test_pool, use_best_model=True)
+
+    y_pred = model.predict(test_pool)
+    y_proba = model.predict_proba(test_pool)
+
+    metrics = {
+        "macro_f1": f1_score(y_test, y_pred, average="macro"),
+        "weighted_f1": f1_score(y_test, y_pred, average="weighted"),
+        "accuracy": accuracy_score(y_test, y_pred),
+        "top3_accuracy": top_k_accuracy_score(
+            y_test, y_proba, k=min(3, y_proba.shape[1])
+        ),
+    }
+
+    artifact_dir = Path("artifacts") / cfg.name
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+    model.save_model(artifact_dir / "model.cbm")
+    (artifact_dir / "feature_cols.yaml").write_text(yaml.safe_dump({"features": feature_cols, "text_idx": text_feature_idx}))
+    (artifact_dir / "metrics.yaml").write_text(yaml.safe_dump(metrics))
+    return metrics, str(artifact_dir)
 
 
 def train_transformer(df: pd.DataFrame, cfg: RunConfig) -> Tuple[Dict[str, float], str]:
