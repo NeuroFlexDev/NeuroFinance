@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import CustomSelect from "../components/CustomSelect/CustomSelect";
 // import { FiFlask } from "react-icons/fi";
 
 const experiments = {
@@ -248,6 +249,11 @@ const perClassRecall = {
     { cls: "Transport", val: 0.35 },
   ],
 };
+
+const recallOptions = Object.keys(perClassRecall).map((key) => ({
+  value: key,
+  label: key,
+}));
 
 const navItems = [
   { id: "core", label: "Модели" },
@@ -613,16 +619,12 @@ export default function RnDPage() {
               <span className="muted">Фокус на редких классах.</span>
             </div>
             <div className="actions">
-              <select
+              <CustomSelect
                 value={selectedRecall}
-                onChange={(e) => setSelectedRecall(e.target.value)}
-              >
-                {Object.keys(perClassRecall).map((k) => (
-                  <option key={k} value={k}>
-                    {k}
-                  </option>
-                ))}
-              </select>
+                onChange={setSelectedRecall}
+                options={recallOptions}
+                placeholder="Выберите модель"
+              />
             </div>
             <div className="bars">
               {(perClassRecall[selectedRecall] || []).map((c) => (

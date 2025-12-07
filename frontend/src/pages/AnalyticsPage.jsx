@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import CustomSelect from "../components/CustomSelect/CustomSelect";
 import { FiActivity, FiBarChart2, FiCreditCard, FiEye, FiEyeOff, FiMove, FiPieChart, FiShield, FiTrendingUp } from "react-icons/fi";
 import {
   Area,
@@ -36,6 +37,11 @@ export default function AnalyticsPage({ data, forecast }) {
     const unique = new Set(data.by_category.map((c) => c.category).filter(Boolean));
     return ["Все", ...unique];
   }, [data.by_category]);
+
+  const categorySelectOptions = useMemo(
+    () => categoryOptions.map((c) => ({ value: c, label: c })),
+    [categoryOptions],
+  );
 
   const filteredCategories = useMemo(() => {
     return data.by_category
@@ -386,13 +392,12 @@ export default function AnalyticsPage({ data, forecast }) {
       <div className="card analytics-filters">
         <div className="filter-block">
           <label>Категория фокуса</label>
-          <select value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)}>
-            {categoryOptions.map((option) => (
-              <option key={option} value={option}>
-                {option}
-              </option>
-            ))}
-          </select>
+          <CustomSelect
+            value={filterCategory}
+            onChange={setFilterCategory}
+            options={categorySelectOptions}
+            placeholder="Все"
+          />
           <small className="muted small">Влияет на карточку «Категория детально» и графики расходов.</small>
         </div>
         <div className="filter-block">

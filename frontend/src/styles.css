@@ -1188,6 +1188,13 @@ ul.list li {
   }
   .import-export {
     width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .import-export button {
+    width: 100%;
+    min-height: 48px;
   }
   .controls input {
     width: 100%;

@@ -56,7 +56,7 @@ export default function TransactionsPage({
   const [toast, setToast] = useState(null);
   const [allCategories, setAllCategories] = useState([]);
   const [showImportModal, setShowImportModal] = useState(false);
-  const [modelOptions, setModelOptions] = useState([]);
+  const [modelRegistry, setModelRegistry] = useState([]);
   const [modelsError, setModelsError] = useState("");
   const [importMode, setImportMode] = useState("csv");
   const [importFile, setImportFile] = useState(null);
@@ -79,7 +79,7 @@ export default function TransactionsPage({
       .then((payload) => {
         if (!mounted || !payload) return;
         const list = payload.models || [];
-        setModelOptions(list);
+        setModelRegistry(list);
         if (list.length && (!modelInitRef.current || !model)) {
           const defaultId = payload.default || list[0].id;
           modelInitRef.current = true;
@@ -107,8 +107,8 @@ export default function TransactionsPage({
   }, [allCategories]);
 
   const selectedModelMeta = useMemo(
-    () => modelOptions.find((m) => m.id === model),
-    [model, modelOptions],
+    () => modelRegistry.find((m) => m.id === model),
+    [model, modelRegistry],
   );
 
   const totalPages = Math.ceil((page.total || 0) / page.limit || 1);
@@ -128,7 +128,7 @@ export default function TransactionsPage({
     try {
       setRunning(true);
       setToast(null);
-      const modelToUse = model || modelOptions[0]?.id || undefined;
+      const modelToUse = model || modelRegistry[0]?.id || undefined;
       const res = await import("../api/client").then((m) =>
         m.predictTransactions(modelToUse, { threshold: confThreshold }),
       );
@@ -184,8 +184,10 @@ export default function TransactionsPage({
   // Опции для селектов
   const filterCategoryOptions = [
     { value: "", label: "Все категории" },
-    ...filterCategories.map(c => ({ value: c, label: c }))
+    ...filterCategories.map((c) => ({ value: c, label: c })),
   ];
+
+  const labelCategoryOptions = labelCategories.map((c) => ({ value: c, label: c }));
 
   const sortByOptions = [
     { value: "date", label: "Дата" },
@@ -200,14 +202,22 @@ export default function TransactionsPage({
     { value: "asc", label: "Возр." }
   ];
 
-  const modelOptions = [
-    { value: "catboost", label: "CatBoost (best)" },
-    { value: "lgbm", label: "LightGBM" },
-    { value: "cost_sensitive", label: "CatBoost cost-sensitive" }
+  const modelSelectOptions =
+    modelRegistry.length > 0
+      ? modelRegistry.map((item) => ({
+          value: item.id,
+          label: item.name,
+        }))
+      : [{ value: "", label: "CatBoost (локально)" }];
+
+  const importModeOptions = [
+    { value: "csv", label: "CSV (готовый датасет)" },
+    { value: "pdf", label: "PDF (банковская выписка)" },
   ];
+
   const handleModelChange = (value) => {
     setModel(value);
-    const meta = modelOptions.find((m) => m.id === value);
+    const meta = modelRegistry.find((m) => m.id === value);
     if (meta?.default_threshold !== undefined) {
       setConfThreshold(meta.default_threshold);
     }
@@ -283,17 +293,12 @@ export default function TransactionsPage({
       <div className="card controls">
         <div className="filter-group toggle">
           <span className="muted">Модель</span>
-          <select value={model} onChange={(e) => handleModelChange(e.target.value)}>
-            {modelOptions.length === 0 ? (
-              <option value="">CatBoost (локально)</option>
-            ) : (
-              modelOptions.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.name}
-                </option>
-              ))
-            )}
-          </select>
+          <CustomSelect
+            value={model}
+            onChange={handleModelChange}
+            options={modelSelectOptions}
+            placeholder="Выбрать модель"
+          />
           {selectedModelMeta ? (
             <div className="model-hint">
               <div>{selectedModelMeta.description}</div>
@@ -384,23 +389,14 @@ export default function TransactionsPage({
                       </span>
                     );
                   })()}
-                  <select
-                    value={
-                      pending?.id === tx.id ? pending.category : tx.category || ""
-                    }
-                    onChange={(e) =>
-                      setPending({ id: tx.id, category: e.target.value })
-                    }
-                  >
-                    <option value="">
-                      {tx.category ? `Текущая: ${tx.category}` : "Выбрать"}
-                    </option>
-                    {labelCategories.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
+                  <CategorySelect
+                    value={pending?.id === tx.id ? pending.category : tx.category || ""}
+                    onChange={(value) => setPending({ id: tx.id, category: value })}
+                    options={labelCategoryOptions}
+                    placeholder={tx.category ? `Текущая: ${tx.category}` : "Выбрать"}
+                    searchable
+                    style={{ minWidth: 160 }}
+                  />
                   <button
                     className="primary"
                     onClick={() =>
@@ -433,17 +429,16 @@ export default function TransactionsPage({
               </div>
               <div className="modal-body">
                 <label className="muted">Тип файла</label>
-                <select
+                <CustomSelect
                   value={importMode}
-                  onChange={(e) => {
-                    setImportMode(e.target.value);
+                  onChange={(value) => {
+                    setImportMode(value);
                     setImportFile(null);
                     setImportResult(null);
                   }}
-                >
-                  <option value="csv">CSV (готовый датасет)</option>
-                  <option value="pdf">PDF (банковская выписка)</option>
-                </select>
+                  options={importModeOptions}
+                  placeholder="Выберите тип"
+                />
                 <label className="muted">Файл</label>
                 <input
                   type="file"
@@ -616,17 +611,16 @@ export default function TransactionsPage({
               </div>
               <div className="modal-body">
                 <label className="muted">Тип файла</label>
-                <select
+                <CustomSelect
                   value={importMode}
-                  onChange={(e) => {
-                    setImportMode(e.target.value);
+                  onChange={(value) => {
+                    setImportMode(value);
                     setImportFile(null);
                     setImportResult(null);
                   }}
-                >
-                  <option value="csv">CSV (готовый датасет)</option>
-                  <option value="pdf">PDF (банковская выписка)</option>
-                </select>
+                  options={importModeOptions}
+                  placeholder="Выберите тип"
+                />
                 <label className="muted">Файл</label>
                 <input
                   type="file"

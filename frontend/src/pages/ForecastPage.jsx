@@ -319,12 +319,12 @@ export default function ForecastPage({ data }) {
             <FiSettings className="icon-inline" />
             Модель прогноза
           </label>
-          <select value={model} onChange={(e) => setModel(e.target.value)}>
-            <option value="moving_average">Moving average (baseline)</option>
-            <option value="arima">ARIMA</option>
-            <option value="sarima">SARIMA (7-дн. сезонность)</option>
-            <option value="sarima_monthly">SARIMA (30-дн. сезонность)</option>
-          </select>
+          <CustomSelect
+            value={model}
+            onChange={setModel}
+            options={modelOptions}
+            placeholder="Выбрать модель"
+          />
         </div>
         <div className="filter-group">
           <label className="label-inline">
