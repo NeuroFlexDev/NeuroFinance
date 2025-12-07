@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  FiActivity,
+  FiAlertTriangle,
+  FiCalendar,
+  FiRefreshCw,
+  FiRotateCcw,
+  FiSettings,
+} from "react-icons/fi";
+import {
   Area,
   AreaChart,
   CartesianGrid,
@@ -281,7 +289,10 @@ export default function ForecastPage({ data }) {
     <section>
       <div className="section-header">
         <div>
-          <h2>Прогноз</h2>
+          <h2>
+            <FiActivity className="icon-inline" />
+            Прогноз
+          </h2>
           <p>
             Движение баланса, доверительный интервал и ключевые цифры горизонта.
           </p>
@@ -293,7 +304,10 @@ export default function ForecastPage({ data }) {
 
       <div className="card controls">
         <div className="filter-group toggle">
-          <label>Показывать CI</label>
+          <label className="label-inline">
+            <FiActivity className="icon-inline" />
+            Показывать CI
+          </label>
           <input
             type="checkbox"
             checked={showCi}
@@ -301,17 +315,22 @@ export default function ForecastPage({ data }) {
           />
         </div>
         <div className="filter-group">
-          <label>Модель прогноза</label>
-          <CustomSelect
-            value={model}
-            onChange={setModel}
-            options={modelOptions}
-            placeholder="Выберите модель"
-            style={{ width: '250px' }}
-          />
+          <label className="label-inline">
+            <FiSettings className="icon-inline" />
+            Модель прогноза
+          </label>
+          <select value={model} onChange={(e) => setModel(e.target.value)}>
+            <option value="moving_average">Moving average (baseline)</option>
+            <option value="arima">ARIMA</option>
+            <option value="sarima">SARIMA (7-дн. сезонность)</option>
+            <option value="sarima_monthly">SARIMA (30-дн. сезонность)</option>
+          </select>
         </div>
         <div className="filter-group">
-          <label>Дата начала</label>
+          <label className="label-inline">
+            <FiCalendar className="icon-inline" />
+            Дата начала
+          </label>
           <input
             type="date"
             value={fromDate}
@@ -319,7 +338,10 @@ export default function ForecastPage({ data }) {
           />
         </div>
         <div className="filter-group">
-          <label>Дата конца</label>
+          <label className="label-inline">
+            <FiCalendar className="icon-inline" />
+            Дата конца
+          </label>
           <input
             type="date"
             value={toDate}
@@ -328,6 +350,7 @@ export default function ForecastPage({ data }) {
         </div>
         <div className="actions">
           <button className="primary" onClick={refresh} disabled={loading}>
+            <FiRefreshCw className="btn-icon" />
             {loading ? "Обновляем..." : "Обновить прогноз"}
           </button>
           <button
@@ -337,6 +360,7 @@ export default function ForecastPage({ data }) {
               setToDate("");
             }}
           >
+            <FiRotateCcw className="btn-icon" />
             Сбросить даты
           </button>
         </div>
@@ -344,12 +368,18 @@ export default function ForecastPage({ data }) {
 
       {!hasFilter ? (
         <div className="card gradient tile">
-          <h3>Укажите диапазон дат</h3>
+          <h3>
+            <FiAlertTriangle className="icon-inline" />
+            Укажите диапазон дат
+          </h3>
           <p className="muted">Выберите дату начала и конца, затем нажмите «Обновить прогноз».</p>
         </div>
       ) : empty ? (
         <div className="card gradient tile">
-          <h3>Данных нет в выбранном окне</h3>
+          <h3>
+            <FiAlertTriangle className="icon-inline" />
+            Данных нет в выбранном окне
+          </h3>
           <p className="muted">
             Проверьте формат дат (гггг-мм-дд или дд.мм.гггг) и попробуйте увеличить диапазон.
           </p>
@@ -363,7 +393,10 @@ export default function ForecastPage({ data }) {
         <div className="forecast-grid">
           <div className="card gradient tile wide">
             <div className="section-header">
-          <h3>График баланса</h3>
+          <h3>
+            <FiActivity className="icon-inline" />
+            График баланса
+          </h3>
           <div className="pill soft sm">
             {startDate} → {endDate}
           </div>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+// import { FiFlask } from "react-icons/fi";
 
 const experiments = {
   core: [
@@ -329,7 +330,10 @@ export default function RnDPage() {
     <section>
       <div className="section-header">
         <div>
-          <h2>R&D Отчёт (единая страница)</h2>
+          <h2>
+            {/* <FiFlask className="icon-inline" /> */}
+            R&D Отчёт (единая страница)
+          </h2>
           <p>
             Эксперименты по текущей выборке (без описаний): модели,
             балансировка, калибровка, временные сплиты и загрузки артефактов.

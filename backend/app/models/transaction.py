@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import Boolean, Column, Date, DateTime, Float, Integer, String, Text
+from sqlalchemy import Boolean, Column, Date, DateTime, Float, ForeignKey, Integer, String, Text
 
 from ..core.database import Base
 
@@ -17,6 +17,7 @@ class Transaction(Base):
     withdrawal = Column(Float, nullable=True)
     deposit = Column(Float, nullable=True)
     balance = Column(Float, nullable=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=True, index=True)
     description = Column(Text, nullable=True)
     needs_review = Column(Boolean, default=False, index=True)
     created_at = Column(DateTime, default=datetime.utcnow)

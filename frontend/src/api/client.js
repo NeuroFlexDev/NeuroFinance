@@ -63,9 +63,10 @@ export async function submitLabel(id, category) {
   return data;
 }
 
-export async function importTransactions(file) {
+export async function importTransactions(file, fileType = "csv") {
   const form = new FormData();
   form.append("file", file);
+  form.append("file_type", fileType);
   const { data } = await api.post("/transactions/import", form, {
     headers: { "Content-Type": "multipart/form-data" },
   });
@@ -96,6 +97,11 @@ export async function clearPredictions() {
 export async function fetchCategories() {
   const { data } = await api.get("/transactions/categories");
   return data.categories || [];
+}
+
+export async function fetchModelRegistry() {
+  const { data } = await api.get("/transactions/models");
+  return data;
 }
 
 export async function deleteAllTransactions() {

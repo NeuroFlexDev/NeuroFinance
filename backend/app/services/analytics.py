@@ -6,14 +6,14 @@ from sqlalchemy.orm import Session
 from ..models.transaction import Transaction
 
 
-def category_breakdown(db: Session) -> Dict:
+def category_breakdown(db: Session, *, user_id: int) -> Dict:
     totals = defaultdict(float)
     total_withdrawals = 0.0
     total_deposits = 0.0
     needs_review = 0
     manual_edits = 0
 
-    rows: List[Transaction] = db.query(Transaction).all()
+    rows: List[Transaction] = db.query(Transaction).filter(Transaction.user_id == user_id).all()
     balance_by_date = defaultdict(list)
     net_by_date = defaultdict(float)
     last_date: Optional[str] = None
