@@ -207,28 +207,15 @@
 }
 
 @media (max-width: 600px) {
-  .custom-select {
-    /* min-width: 100% !important; */
-    width: 100% !important;
-  }
-
+  .custom-select,
   .custom-select--category {
-    min-width: 100% !important;
-    max-width: 100% !important;
+    width: 100%;
+    min-width: 100%;
+    max-width: 100%;
   }
 
   .custom-select__dropdown {
-    position: fixed;
-    left: 16px !important;
-    right: 16px !important;
-    width: calc(100vw - 32px) !important;
-    top: auto !important;
-    bottom: auto !important;
-  }
-
-  .custom-select.is-open .custom-select__dropdown {
-    position: fixed;
-    top: calc(100vh - 300px) !important;
-    max-height: 300px;
+    max-width: calc(100vw - 32px);
+    margin: 0 auto;
   }
 }

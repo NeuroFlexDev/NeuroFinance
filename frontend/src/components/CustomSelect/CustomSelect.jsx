@@ -38,15 +38,13 @@ export const CustomSelect = ({
     };
 
     if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-      document.addEventListener('scroll', handleClickOutside, true);
-      window.addEventListener('resize', () => setIsOpen(false));
+      document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("touchstart", handleClickOutside);
     }
 
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('scroll', handleClickOutside, true);
-      window.removeEventListener('resize', () => setIsOpen(false));
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("touchstart", handleClickOutside);
     };
   }, [isOpen]);
 
@@ -62,32 +60,46 @@ export const CustomSelect = ({
   }, [isOpen]);
 
   useLayoutEffect(() => {
-    if (isOpen && dropdownRef.current && selectRef.current) {
-      const selectRect = selectRef.current.getBoundingClientRect();
-      const dropdownRect = dropdownRef.current.getBoundingClientRect();
-      const windowHeight = window.innerHeight;
-      const windowWidth = window.innerWidth;
+    if (!isOpen || !dropdownRef.current || !selectRef.current) return;
 
-      let top = selectRect.bottom + window.scrollY + 4; // +4px отступ
-      let left = selectRect.left + window.scrollX;
-      let width = selectRect.width;
+    const selectRect = selectRef.current.getBoundingClientRect();
+    const dropdownRect = dropdownRef.current.getBoundingClientRect();
+    const windowHeight = window.innerHeight;
+    const windowWidth = window.innerWidth;
+    const isMobile = windowWidth <= 600;
+    const el = dropdownRef.current;
 
-      if (windowWidth <= 600) {
-        left = 16;
-        width = windowWidth - 32;
-      }
+    if (isMobile) {
+      const maxHeight = Math.min(320, windowHeight - 80);
+      const desiredTop = selectRect.bottom + 8;
+      const top =
+        desiredTop + maxHeight > windowHeight
+          ? Math.max(16, windowHeight - maxHeight - 16)
+          : desiredTop;
 
-      if (selectRect.bottom + dropdownRect.height > windowHeight - 10) {
-        top = selectRect.top + window.scrollY - dropdownRect.height - 4;
-      }
-
-      const el = dropdownRef.current;
-      el.style.position = 'absolute';
+      el.style.position = "fixed";
+      el.style.left = "16px";
+      el.style.right = "16px";
+      el.style.width = `calc(100vw - 32px)`;
       el.style.top = `${top}px`;
-      el.style.left = `${left}px`;
-      el.style.width = `${width}px`;
-      el.style.zIndex = '99999';
+      el.style.maxHeight = `${maxHeight}px`;
+      el.style.zIndex = "99999";
+      return;
     }
+
+    let top = selectRect.bottom + window.scrollY + 4;
+    let left = selectRect.left + window.scrollX;
+    const width = selectRect.width;
+
+    if (selectRect.bottom + dropdownRect.height > windowHeight - 10) {
+      top = selectRect.top + window.scrollY - dropdownRect.height - 4;
+    }
+
+    el.style.position = "absolute";
+    el.style.top = `${top}px`;
+    el.style.left = `${left}px`;
+    el.style.width = `${width}px`;
+    el.style.zIndex = "99999";
   }, [isOpen, searchTerm, options.length]);
 
   const filteredOptions = options.filter(option =>
