@@ -395,30 +395,32 @@ export default function RnDPage() {
           <p className="muted">acc, macro/weighted, ECE, Brier.</p>
         </div>
         <div className="table-card card gradient">
-          <table className="compact">
-            <thead>
-              <tr>
-                <th>Модель</th>
-                <th>acc</th>
-                <th>macro-F1</th>
-                <th>weighted-F1</th>
-                <th>ECE</th>
-                <th>Brier</th>
-              </tr>
-            </thead>
-            <tbody>
-              {comparison.map((row) => (
-                <tr key={row.name}>
-                  <td>{row.name}</td>
-                  <td>{row.acc.toFixed(3)}</td>
-                  <td>{row.macro.toFixed(3)}</td>
-                  <td>{row.weighted.toFixed(3)}</td>
-                  <td>{row.ece.toFixed(3)}</td>
-                  <td>{row.brier.toFixed(3)}</td>
+          <div className="table-scroll">
+            <table className="compact">
+              <thead>
+                <tr>
+                  <th>Модель</th>
+                  <th>acc</th>
+                  <th>macro-F1</th>
+                  <th>weighted-F1</th>
+                  <th>ECE</th>
+                  <th>Brier</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {comparison.map((row) => (
+                  <tr key={row.name}>
+                    <td>{row.name}</td>
+                    <td>{row.acc.toFixed(3)}</td>
+                    <td>{row.macro.toFixed(3)}</td>
+                    <td>{row.weighted.toFixed(3)}</td>
+                    <td>{row.ece.toFixed(3)}</td>
+                    <td>{row.brier.toFixed(3)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
 
