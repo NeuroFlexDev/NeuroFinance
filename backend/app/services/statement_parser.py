@@ -4,7 +4,7 @@ import re
 from datetime import datetime
 from decimal import Decimal
 from io import BytesIO, StringIO
-from typing import Dict, Iterable, List, Optional
+from typing import Dict, Iterable, List, Optional, Tuple
 
 import pdfplumber
 from pdfminer.layout import LAParams
@@ -46,6 +46,25 @@ TBANK_TIMES_RE = re.compile(
     rf"^(?P<op_time>{TIME_RE})\s+(?P<post_time>{TIME_RE})\s*(?P<rest>.*)$"
 )
 
+GENERIC_TABLE_SETTINGS = {
+    "vertical_strategy": "lines",
+    "horizontal_strategy": "lines",
+    "intersection_tolerance": 5,
+}
+
+GENERIC_HEADER_ALIASES: List[Tuple[str, List[str]]] = [
+    ("date", ["дата операции", "дата", "operation date", "trans. date"]),
+    ("posted", ["дата списания", "posting date", "posted"]),
+    ("time", ["время", "time"]),
+    ("category", ["категория", "category"]),
+    ("description", ["описание", "description", "merchant"]),
+    ("ref", ["код", "auth code", "reference", "ref", "номер"]),
+    ("withdrawal", ["списание", "расход", "debit", "withdraw", "платеж"]),
+    ("deposit", ["зачисление", "поступление", "пополнение", "credit", "приход"]),
+    ("amount", ["сумма", "amount", "итог", "operation amount"]),
+    ("balance", ["остаток", "balance", "доступный остаток"]),
+]
+
 
 def detect_document_type(pdf: pdfplumber.PDF) -> Optional[str]:
     first_text = pdf.pages[0].extract_text() or ""
@@ -84,6 +103,24 @@ def read_lines(pdf: pdfplumber.PDF, laparams: Optional[LAParams] = None) -> List
 
 def to_iso_date(value: str) -> str:
     return datetime.strptime(value, "%d.%m.%Y").date().isoformat()
+
+
+def normalize_generic_date(value: str) -> Optional[str]:
+    raw = (value or "").strip()
+    if not raw:
+        return None
+    cleaned = (
+        raw.replace("\\", ".")
+        .replace("/", ".")
+        .replace("-", ".")
+        .replace(" ", ".")
+    )
+    for fmt in ("%d.%m.%Y", "%d.%m.%y", "%Y.%m.%d"):
+        try:
+            return datetime.strptime(cleaned, fmt).date().isoformat()
+        except ValueError:
+            continue
+    return None
 
 
 def parse_sber(pdf: pdfplumber.PDF) -> List[Dict]:
@@ -293,15 +330,122 @@ def parse_tbank(pdf: pdfplumber.PDF) -> List[Dict]:
     return records
 
 
+def header_matches(cell: str, aliases: List[str]) -> bool:
+    norm = (cell or "").strip().lower()
+    for alias in aliases:
+        if alias in norm:
+            return True
+    return False
+
+
+def match_generic_header(row: List[str]) -> Tuple[Dict[str, int], bool]:
+    mapping: Dict[str, int] = {}
+    for idx, cell in enumerate(row):
+        for target, aliases in GENERIC_HEADER_ALIASES:
+            if target in mapping:
+                continue
+            if header_matches(cell, aliases):
+                mapping[target] = idx
+                break
+    valid = "date" in mapping and (
+        ("withdrawal" in mapping and "deposit" in mapping) or "amount" in mapping
+    )
+    return mapping, valid
+
+
+def convert_generic_row(row: List[str], header: Dict[str, int]) -> Optional[Dict]:
+    def value(key: str) -> str:
+        idx = header.get(key)
+        if idx is None or idx >= len(row):
+            return ""
+        return (row[idx] or "").strip()
+
+    date_raw = value("date")
+    date_iso = normalize_generic_date(date_raw)
+    if not date_iso:
+        return None
+    posted_iso = normalize_generic_date(value("posted")) or date_iso
+    category = value("category") or None
+    description = value("description") or ""
+    ref = value("ref")
+
+    withdrawal = Decimal("0")
+    deposit = Decimal("0")
+
+    if "withdrawal" in header or "deposit" in header:
+        withdrawal = parse_number(value("withdrawal") or "0") if "withdrawal" in header else Decimal("0")
+        deposit = parse_number(value("deposit") or "0") if "deposit" in header else Decimal("0")
+        if withdrawal < 0:
+            withdrawal = -withdrawal
+        if deposit < 0:
+            deposit = -deposit
+    elif "amount" in header:
+        amount = parse_number(value("amount") or "0")
+        if amount >= 0:
+            deposit = amount
+        else:
+            withdrawal = -amount
+
+    balance = parse_number(value("balance") or "0") if "balance" in header else None
+    if withdrawal == Decimal("0") and deposit == Decimal("0"):
+        return None
+
+    return {
+        "date": date_iso,
+        "category": category,
+        "ref": ref,
+        "posted": posted_iso,
+        "withdrawal": f"{withdrawal:.2f}",
+        "deposit": f"{deposit:.2f}",
+        "balance": f"{balance:.2f}" if balance is not None else "",
+        "description": description,
+    }
+
+
+def parse_generic_tables(pdf: pdfplumber.PDF) -> List[Dict]:
+    records: List[Dict] = []
+    for page in pdf.pages:
+        tables = page.extract_tables(GENERIC_TABLE_SETTINGS) or []
+        for table in tables:
+            header_map: Optional[Dict[str, int]] = None
+            for raw_row in table:
+                row = [(cell or "").strip() for cell in raw_row]
+                if not any(row):
+                    continue
+                if header_map is None:
+                    mapping, valid = match_generic_header(row)
+                    if valid:
+                        header_map = mapping
+                    continue
+                rec = convert_generic_row(row, header_map)
+                if rec:
+                    records.append(rec)
+    return records
+
+
 def parse_pdf_bytes(data: bytes) -> List[Dict]:
+    def try_parse(func):
+        try:
+            with pdfplumber.open(BytesIO(data)) as pdf:
+                return func(pdf)
+        except Exception:
+            return []
+
     with pdfplumber.open(BytesIO(data)) as pdf:
         doc_type = detect_document_type(pdf)
+
     if doc_type == "sber":
-        with pdfplumber.open(BytesIO(data)) as pdf:
-            return parse_sber(pdf)
-    if doc_type == "tbank":
-        with pdfplumber.open(BytesIO(data)) as pdf:
-            return parse_tbank(pdf)
+        records = try_parse(parse_sber)
+        if records:
+            return records
+    elif doc_type == "tbank":
+        records = try_parse(parse_tbank)
+        if records:
+            return records
+
+    generic_records = try_parse(parse_generic_tables)
+    if generic_records:
+        return generic_records
     raise ValueError("Неизвестная структура выписки")
 
 
