@@ -1,5 +1,8 @@
+from pathlib import Path
+
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -79,3 +82,9 @@ app.include_router(
     dependencies=[Depends(verify_basic)],
 )
 app.include_router(auth_router.router, prefix="/auth", tags=["auth"])
+
+# expose docs (md reports) as static files for frontend downloads
+ROOT_DIR = Path(__file__).resolve().parents[2]
+DOCS_DIR = ROOT_DIR / "docs"
+if DOCS_DIR.exists():
+    app.mount("/docs", StaticFiles(directory=DOCS_DIR), name="docs")

@@ -168,6 +168,8 @@ const downloadItems = [
   },
 ];
 
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:8001";
+
 export default function RnDPage() {
   const [activeModel, setActiveModel] = useState(modelCards[0]);
   const [selectedRecall, setSelectedRecall] = useState(recallOptions[0].value);
@@ -182,9 +184,7 @@ export default function RnDPage() {
 
   const downloadExport = async () => {
     try {
-      const res = await fetch(
-        `${import.meta.env.VITE_API_URL || "http://localhost:8001"}/transactions/export`,
-      );
+      const res = await fetch(`${API_BASE}/transactions/export`);
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -201,9 +201,7 @@ export default function RnDPage() {
 
   const downloadSplit = async (part) => {
     try {
-      const res = await fetch(
-        `${import.meta.env.VITE_API_URL || "http://localhost:8001"}/transactions/export_split?part=${part}`,
-      );
+      const res = await fetch(`${API_BASE}/transactions/export_split?part=${part}`);
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -220,7 +218,7 @@ export default function RnDPage() {
 
   const downloadReport = async () => {
     try {
-      const res = await fetch("/docs/experiment_report.md");
+      const res = await fetch(`${API_BASE}/docs/experiment_report.md`);
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -247,10 +245,10 @@ export default function RnDPage() {
         downloadSplit("test");
         break;
       case "imbalance":
-        window.open("/docs/imbalance_report.md", "_blank");
+        window.open(`${API_BASE}/docs/imbalance_report.md`, "_blank");
         break;
       case "hypothesis":
-        window.open("/docs/hypotheses_report.md", "_blank");
+        window.open(`${API_BASE}/docs/hypotheses_report.md`, "_blank");
         break;
       default:
         downloadReport();
