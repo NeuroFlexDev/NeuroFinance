@@ -209,8 +209,8 @@
 @media (max-width: 600px) {
   .custom-select,
   .custom-select--category {
-    width: 100%;
-    min-width: 100%;
+    /* width: 100%; */
+    /* min-width: 100%; */
     max-width: 100%;
   }
 
