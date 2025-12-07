@@ -53,6 +53,16 @@ export async function fetchForecast(horizon = 30, model = "moving_average", star
   return data;
 }
 
+export async function exportForecastCsv({ horizon = 30, model = "moving_average", startDate } = {}) {
+  const params = { horizon, models: model };
+  if (startDate) params.start_date = startDate;
+  const { data } = await api.get("/forecast/export", {
+    params,
+    responseType: "blob",
+  });
+  return data;
+}
+
 export async function fetchAlerts() {
   const { data } = await api.get("/alerts/feed");
   return data;

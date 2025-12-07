@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import CustomSelect from "../components/CustomSelect/CustomSelect";
-import { FiActivity, FiBarChart2, FiCreditCard, FiEye, FiEyeOff, FiMove, FiPieChart, FiShield, FiTrendingUp } from "react-icons/fi";
+import { fetchForecast } from "../api/client";
+import { FiActivity, FiBarChart2, FiCreditCard, FiEye, FiEyeOff, FiLoader, FiMove, FiPieChart, FiShield, FiTrendingUp } from "react-icons/fi";
 import {
   Area,
   AreaChart,
@@ -31,12 +32,57 @@ export default function AnalyticsPage({ data, forecast }) {
   const [filterCategory, setFilterCategory] = useState("Все");
   const [timeFrame, setTimeFrame] = useState("all");
   const [showForecast, setShowForecast] = useState(true);
-  const forecastPoints = Array.isArray(forecast?.points) ? forecast.points : forecast || [];
+  const [forecastModel, setForecastModel] = useState("moving_average");
+  const [forecastHorizon, setForecastHorizon] = useState(30);
+  const [forecastBundle, setForecastBundle] = useState(forecast || null);
+  const [forecastLoading, setForecastLoading] = useState(false);
+
+  const forecastModelOptions = [
+    { value: "moving_average", label: "Moving average" },
+    { value: "arima", label: "ARIMA" },
+    { value: "sarima", label: "SARIMA 7д" },
+    { value: "sarima_monthly", label: "SARIMA 30д" },
+    { value: "gbm_lag", label: "LightGBM лаги" },
+    { value: "fourier", label: "Fourier" },
+  ];
+
+  const horizonOptions = [
+    { value: "30", label: "30 дней" },
+    { value: "60", label: "60 дней" },
+    { value: "90", label: "90 дней" },
+  ];
 
   const categoryOptions = useMemo(() => {
     const unique = new Set(data.by_category.map((c) => c.category).filter(Boolean));
     return ["Все", ...unique];
   }, [data.by_category]);
+
+  useEffect(() => {
+    if (forecast) {
+      setForecastBundle(forecast);
+    }
+  }, [forecast]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadForecast = async () => {
+      try {
+        setForecastLoading(true);
+        const res = await fetchForecast(forecastHorizon, forecastModel);
+        if (!cancelled) {
+          setForecastBundle(res);
+        }
+      } catch (e) {
+        console.warn("Не удалось подтянуть прогноз для аналитики", e);
+      } finally {
+        if (!cancelled) setForecastLoading(false);
+      }
+    };
+    loadForecast();
+    return () => {
+      cancelled = true;
+    };
+  }, [forecastModel, forecastHorizon]);
 
   const categorySelectOptions = useMemo(
     () => categoryOptions.map((c) => ({ value: c, label: c })),
@@ -69,16 +115,31 @@ export default function AnalyticsPage({ data, forecast }) {
     [sortedSeries],
   );
 
+  const activeForecastPoints = useMemo(() => {
+    const base = Array.isArray(forecastBundle?.forecast)
+      ? forecastBundle.forecast
+      : Array.isArray(forecastBundle?.points)
+        ? forecastBundle.points
+        : [];
+    if (Array.isArray(forecastBundle?.models) && forecastBundle.models.length) {
+      const match = forecastBundle.models.find((m) => m.model === forecastModel) || forecastBundle.models[0];
+      if (match?.forecast?.length) {
+        return match.forecast;
+      }
+    }
+    return base;
+  }, [forecastBundle, forecastModel]);
+
   const forecastSeries = useMemo(
     () =>
-      forecastPoints.map((p) => ({
+      activeForecastPoints.map((p) => ({
         date: p.date,
         forecast: p.balance,
         balance: null,
         lower: p.lower,
         upper: p.upper,
       })),
-    [forecastPoints],
+    [activeForecastPoints],
   );
 
   const mergedSeries = useMemo(() => {
@@ -199,18 +260,38 @@ export default function AnalyticsPage({ data, forecast }) {
   const recommendations = useMemo(() => {
     const recs = [];
     if (bufferMonths !== null && bufferMonths !== undefined && bufferMonths < 1) {
-      recs.push("Подушка меньше месяца — отложите резервы и проверьте обязательные траты.");
+      recs.push({
+        title: "Подушка < 1 мес",
+        detail: "Увеличьте резерв и пересмотрите обязательные платежи.",
+        severity: "high",
+      });
     } else if (bufferMonths < 3) {
-      recs.push("Подушка <3 месяцев — увеличьте резерв и сократите необязательные покупки.");
+      recs.push({
+        title: "Подушка снижена",
+        detail: "Поддерживайте хотя бы 3 месяца расходов, урежьте необязательные покупки.",
+        severity: "medium",
+      });
     }
     if (forecastDelta < 0) {
-      recs.push("Прогноз падает — снизьте расходы по топ‑категориям или перенесите платежи.");
+      recs.push({
+        title: "Прогноз падает",
+        detail: "Баланс к концу горизонта снижается. Подумайте о переносе крупных трат.",
+        severity: "medium",
+      });
     }
     if (obligations.total > 0 && bufferAfterObligations?.afterBalance < 0) {
-      recs.push("Обязательные платежи превышают запас — перенесите или оптимизируйте суммы.");
+      recs.push({
+        title: "Обязательные платежи",
+        detail: "После выплат баланс уходит в минус — оптимизируйте суммы или график.",
+        severity: "high",
+      });
     }
     if (recs.length === 0) {
-      recs.push("Состояние стабильное. Поддерживайте резерв и контролируйте крупные траты.");
+      recs.push({
+        title: "Стабильное состояние",
+        detail: "Резерв достаточный, прогноз нейтрален. Продолжайте текущую стратегию.",
+        severity: "success",
+      });
     }
     return recs;
   }, [bufferMonths, forecastDelta, obligations.total, bufferAfterObligations]);
@@ -420,6 +501,29 @@ export default function AnalyticsPage({ data, forecast }) {
           <label>
             <input type="checkbox" checked={showForecast} onChange={(e) => setShowForecast(e.target.checked)} /> Показывать прогноз
           </label>
+        </div>
+        <div className="filter-block">
+          <label className="muted small">Модель прогноза</label>
+          <CustomSelect
+            value={forecastModel}
+            onChange={setForecastModel}
+            options={forecastModelOptions}
+            placeholder="Выберите модель"
+          />
+        </div>
+        <div className="filter-block">
+          <label className="muted small">Горизонт</label>
+          <CustomSelect
+            value={String(forecastHorizon)}
+            onChange={(v) => setForecastHorizon(Number(v))}
+            options={horizonOptions}
+            placeholder="Горизонт"
+          />
+          {forecastLoading && (
+            <span className="muted small" style={{ display: "flex", alignItems: "center", gap: 4 }}>
+              <FiLoader className="spin" /> Обновляем прогноз
+            </span>
+          )}
         </div>
       </div>
 
@@ -709,9 +813,15 @@ export default function AnalyticsPage({ data, forecast }) {
                   </button>
                 </div>
               </div>
-            <ul className="list recommendations-list">
+            <ul className="simple-list">
               {recommendations.map((rec, idx) => (
-                <li key={idx}>{rec}</li>
+                <li key={`${rec.title}-${idx}`}>
+                  <strong>
+                    {rec.title}
+                    <span className={`badge ${rec.severity || "info"}`}>{rec.severity || "info"}</span>
+                  </strong>
+                  <span>{rec.detail}</span>
+                </li>
               ))}
             </ul>
          </div>
@@ -765,6 +875,17 @@ export default function AnalyticsPage({ data, forecast }) {
                       name="Баланс"
                       connectNulls
                     />
+                    {showForecast && (
+                      <Area
+                        type="monotone"
+                        dataKey="forecast"
+                        stroke="none"
+                        fill="rgba(243, 195, 0, 0.12)"
+                        activeDot={false}
+                        connectNulls
+                        name="Зона прогноза"
+                      />
+                    )}
                     {showForecast && (
                       <Line
                         type="monotone"

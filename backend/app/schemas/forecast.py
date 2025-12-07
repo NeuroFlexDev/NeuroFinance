@@ -16,6 +16,13 @@ class ForecastBundle(BaseModel):
     points: List[ForecastPoint]
 
 
+class ForecastMarker(BaseModel):
+    date: str
+    label: str
+    kind: str
+    amount: Optional[float] = None
+
+
 class ForecastResponse(BaseModel):
     horizon: int
     history: List[ForecastPoint]
@@ -23,3 +30,4 @@ class ForecastResponse(BaseModel):
     # совместимость со старым полем
     points: List[ForecastPoint]
     models: List[ForecastBundle] = []
+    markers: List[ForecastMarker] = []

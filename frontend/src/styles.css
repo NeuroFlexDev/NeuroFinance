@@ -371,6 +371,19 @@ ul.list li {
   margin-bottom: 16px;
   border-radius: 12px;
 }
+
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
 .summary {
   display: flex;
   gap: 16px;
@@ -860,6 +873,22 @@ ul.list li {
 .quick-forecast-grid strong {
   display: block;
   font-size: 1.1rem;
+}
+.cushion-card {
+  gap: 12px;
+}
+.cushion-card .loza-visual {
+  max-width: 220px;
+  max-height: 150px;
+  margin: 4px auto 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cushion-card .loza-visual img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 .score-line {
   display: flex;
@@ -1459,6 +1488,21 @@ ul.list li {
   background: rgba(55, 255, 155, 0.15);
   color: #b1f2d2;
   border: 1px solid rgba(55, 255, 155, 0.35);
+}
+.badge.info {
+  background: rgba(255, 255, 255, 0.08);
+  color: #d7f7e0;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+.badge.medium {
+  background: rgba(240, 180, 41, 0.15);
+  color: #ffe1a4;
+  border: 1px solid rgba(240, 180, 41, 0.4);
+}
+.badge.high {
+  background: rgba(255, 92, 92, 0.18);
+  color: #ffc0c0;
+  border: 1px solid rgba(255, 92, 92, 0.45);
 }
 .metrics {
   display: grid;

@@ -3,6 +3,7 @@ import {
   FiActivity,
   FiAlertTriangle,
   FiCalendar,
+  FiDownload,
   FiRefreshCw,
   FiRotateCcw,
   FiSettings,
@@ -14,12 +15,42 @@ import {
   Legend,
   Line,
   Scatter,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from "recharts";
 import CustomSelect from "../components/CustomSelect/CustomSelect";
+
+const modelMeta = {
+  moving_average: {
+    label: "Moving average (baseline)",
+    description: "Скользящее среднее по нетто-движению за 14 дней с доверительным интервалом по σ.",
+  },
+  arima: {
+    label: "ARIMA",
+    description: "ARIMA(1,0,1) подстраивается под тренд, хорошо ловит долговременные изменения доходов/расходов.",
+  },
+  sarima: {
+    label: "SARIMA (7-дн.)",
+    description: "SARIMA с недельной сезонностью фиксирует паттерны выходных/рабочих дней.",
+  },
+  sarima_monthly: {
+    label: "SARIMA (30-дн.)",
+    description: "SARIMA с месячной сезонностью следит за зарплатными циклами и обязательными платежами.",
+  },
+  gbm_lag: {
+    label: "LightGBM лаги",
+    description: "Градиентный бустинг по лагам и дню недели — быстрый ML-прогноз по регулярным платежам.",
+  },
+  fourier: {
+    label: "Fourier trend",
+    description: "Гармоническая регрессия с трендом, ловит комбинированную недельную и месячную сезонность.",
+  },
+};
+
+const modelOrder = ["moving_average", "arima", "sarima", "sarima_monthly", "gbm_lag", "fourier"];
 
 export default function ForecastPage({ data }) {
   const [horizon, setHorizon] = useState(30);
@@ -28,7 +59,9 @@ export default function ForecastPage({ data }) {
     Array.isArray(data?.forecast) ? data.forecast : Array.isArray(data) ? data : [],
   );
   const [history, setHistory] = useState(Array.isArray(data?.history) ? data.history : []);
+  const [markers, setMarkers] = useState(Array.isArray(data?.markers) ? data.markers : []);
   const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [model, setModel] = useState("moving_average");
@@ -60,6 +93,7 @@ export default function ForecastPage({ data }) {
       : [];
     if (normForecast.length) setLocalData(normForecast);
     if (normHistory.length) setHistory(normHistory);
+    if (Array.isArray(data?.markers)) setMarkers(data.markers);
     setHorizon(
       Array.isArray(data?.forecast)
         ? data.forecast.length
@@ -116,6 +150,7 @@ export default function ForecastPage({ data }) {
         : [];
       setLocalData(normForecast);
       setHistory(normHistory);
+      setMarkers(Array.isArray(res.markers) ? res.markers : []);
       setHorizon(res.horizon || h);
     } catch (e) {
       console.warn("Не удалось обновить прогноз", e);
@@ -246,6 +281,20 @@ export default function ForecastPage({ data }) {
     return merged;
   }, [filteredHistory, filteredForecast, combined, hasFilter]);
 
+  const visibleMarkers = useMemo(() => {
+    if (!Array.isArray(markers) || viewData.length === 0) return [];
+    const startBound = fromDate || viewData[0]?.date;
+    const endBound = toDate || viewData[viewData.length - 1]?.date;
+    return markers
+      .filter((m) => {
+        if (!m?.date) return false;
+        const afterStart = startBound ? m.date >= startBound : true;
+        const beforeEnd = endBound ? m.date <= endBound : true;
+        return afterStart && beforeEnd;
+      })
+      .slice(-8);
+  }, [markers, fromDate, toDate, viewData]);
+
   const balances = viewData.map((d) => d.forecast ?? d.history ?? 0);
   const maxBalance = balances.length ? Math.max(...balances) : 1;
   const minBalance = balances.length ? Math.min(...balances) : 0;
@@ -258,6 +307,8 @@ export default function ForecastPage({ data }) {
   const end = balances.length ? valueOf(viewData[viewData.length - 1]) || 0 : 0;
   const delta = end - start;
   const avgDaily = viewData.length > 1 ? delta / (viewData.length - 1) : 0;
+  const avgMonthly = Math.abs(avgDaily * 30);
+  const bufferEstimate = avgMonthly ? (end / avgMonthly) : null;
   const startDate = viewData[0]?.date || "—";
   const endDate = viewData[viewData.length - 1]?.date || "—";
   const fmt = (v) => (isNaN(v) ? "—" : Math.round(v).toLocaleString());
@@ -265,13 +316,52 @@ export default function ForecastPage({ data }) {
 
   const empty = viewData.length === 0;
 
+  const recommendations = useMemo(() => {
+    const recs = [];
+    if (bufferEstimate !== null && bufferEstimate < 1) {
+      recs.push({
+        title: "Подушка < 1 месяца",
+        detail: `Запаса хватит примерно на ${(bufferEstimate * 30).toFixed(0)} дней — сократите необязательные траты и отложите переводов.`,
+        severity: "high",
+      });
+    } else if (bufferEstimate !== null && bufferEstimate < 3) {
+      recs.push({
+        title: "Подушка истощается",
+        detail: `Финансовой подушки хватит на ${bufferEstimate.toFixed(1)} мес. Подумайте об ограничении категорий с высокими расходами.`,
+        severity: "medium",
+      });
+    }
+    if (delta < 0 && end < start) {
+      recs.push({
+        title: "Прогноз уходит в минус",
+        detail: `Баланс может снизиться на ${fmt(Math.abs(delta))} ₽. Рассмотрите перенос обязательных платежей или пополнение счёта.`,
+        severity: "high",
+      });
+    }
+    if (visibleMarkers.some((m) => m.kind === "income")) {
+      const lastIncome = [...visibleMarkers].reverse().find((m) => m.kind === "income");
+      if (lastIncome) {
+        recs.push({
+          title: "Регулярное поступление",
+          detail: `Последнее крупное поступление было ${lastIncome.date}. Используйте его как ориентир для планирования выплат.`,
+          severity: "info",
+        });
+      }
+    }
+    if (recs.length === 0) {
+      recs.push({
+        title: "Баланс под контролем",
+        detail: "Прогноз и подушка стабильны. Можно продолжать текущий курс расходов.",
+        severity: "success",
+      });
+    }
+    return recs;
+  }, [bufferEstimate, delta, end, start, visibleMarkers]);
+
   // Опции для CustomSelect
-  const modelOptions = [
-    { value: "moving_average", label: "Moving average (baseline)" },
-    { value: "arima", label: "ARIMA" },
-    { value: "sarima", label: "SARIMA (7-дн. сезонность)" },
-    { value: "sarima_monthly", label: "SARIMA (30-дн. сезонность)" },
-  ];
+  const modelOptions = modelOrder
+    .filter((value) => modelMeta[value])
+    .map((value) => ({ value, label: modelMeta[value].label }));
 
   const sortKeyOptions = [
     { value: "date", label: "Дата" },
@@ -284,6 +374,30 @@ export default function ForecastPage({ data }) {
     { value: "asc", label: "Возр." },
     { value: "desc", label: "Убыв." },
   ];
+
+  const handleExportForecast = async () => {
+    try {
+      setExporting(true);
+      const api = await import("../api/client");
+      const blob = await api.exportForecastCsv({
+        horizon,
+        model,
+        startDate: fromDate || undefined,
+      });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.setAttribute("download", `forecast_${model}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (e) {
+      console.warn("Не удалось скачать прогноз", e);
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <section>
@@ -363,6 +477,10 @@ export default function ForecastPage({ data }) {
             <FiRotateCcw className="btn-icon" />
             Сбросить даты
           </button>
+          <button className="ghost" onClick={handleExportForecast} disabled={exporting || !hasFilter}>
+            <FiDownload className="btn-icon" />
+            {exporting ? "Формируем CSV" : "Скачать прогноз"}
+          </button>
         </div>
       </div>
 
@@ -402,8 +520,8 @@ export default function ForecastPage({ data }) {
           </div>
         </div>
             <p className="muted">
-              Moving average по дневным нетто-суммам, доверительный интервал по
-              σ (₽).
+              {modelMeta[model]?.description ||
+                "Генерация прогноза по выбранной модели и доверительным интервалам."}
             </p>
             <div className="line-chart" style={{ height: 420 }} key={refreshKey}>
               <ResponsiveContainer width="100%" height="100%">
@@ -415,6 +533,10 @@ export default function ForecastPage({ data }) {
                     <linearGradient id="ciArea" x1="0" x2="0" y1="0" y2="1">
                       <stop offset="0%" stopColor="rgba(15,179,107,0.32)" />
                       <stop offset="100%" stopColor="rgba(15,179,107,0.05)" />
+                    </linearGradient>
+                    <linearGradient id="historyArea" x1="0" x2="0" y1="0" y2="1">
+                      <stop offset="0%" stopColor="rgba(255,255,255,0.4)" />
+                      <stop offset="100%" stopColor="rgba(255,255,255,0.05)" />
                     </linearGradient>
                   </defs>
                   <CartesianGrid stroke="rgba(255,255,255,0.08)" />
@@ -447,6 +569,20 @@ export default function ForecastPage({ data }) {
                     ]}
                   />
                   <Legend />
+                  {visibleMarkers.map((marker) => (
+                    <ReferenceLine
+                      key={`${marker.kind}-${marker.date}-${marker.label}`}
+                      x={marker.date}
+                      stroke={marker.kind === "income" ? "#7dffb5" : "#ff9a8d"}
+                      strokeDasharray="3 3"
+                      label={{
+                        value: marker.label,
+                        position: "top",
+                        fill: marker.kind === "income" ? "#7dffb5" : "#ff9a8d",
+                        fontSize: 10,
+                      }}
+                    />
+                  ))}
                   {showCi && (
                     <Area
                       type="monotone"
@@ -469,6 +605,16 @@ export default function ForecastPage({ data }) {
                     legendType="none"
                     connectNulls
                     name="Прогноз"
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="history"
+                    stroke="none"
+                    fill="url(#historyArea)"
+                    activeDot={false}
+                    legendType="none"
+                    connectNulls
+                    name="Факт"
                   />
                   <Line
                     type="monotone"
@@ -547,6 +693,22 @@ export default function ForecastPage({ data }) {
                 <strong>{endDate}</strong>
               </div>
             </div>
+          </div>
+
+          <div className="card gradient tile">
+            <h3>Рекомендации</h3>
+            <ul className="simple-list">
+              {recommendations.map((rec, idx) => (
+                <li key={`${rec.title}-${idx}`}>
+                  <strong>
+                    {rec.title}
+                    {" "}
+                    <span className={`badge ${rec.severity || "info"}`}>{rec.severity || "info"}</span>
+                  </strong>
+                  <span>{rec.detail}</span>
+                </li>
+              ))}
+            </ul>
           </div>
 
           <div className="card gradient tile ultra-wide">
