@@ -17,6 +17,9 @@ services:
       - db
     ports:
       - "8000:8000"
+    volumes:
+      - ../artifacts:/app/artifacts
+      - ../ci_data.csv:/app/ci_data.csv
   frontend:
     build: ../frontend
     depends_on:
