@@ -11,8 +11,8 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from ..models.transaction import Transaction
 from .ml_bundle import ModelBundle
 
-# путь до корня репо (поднимаемся из backend/app/services -> backend/app -> backend -> repo_root)
-REPO_ROOT = Path(__file__).resolve().parents[3]
+# путь до корня проекта внутри контейнера (/app)
+REPO_ROOT = Path(__file__).resolve().parents[2]
 DATA_PATH = REPO_ROOT / "ci_data.csv"
 MODELS_DIR = REPO_ROOT / "artifacts" / "models"
 REGISTRY_PATH = MODELS_DIR / "registry.json"
