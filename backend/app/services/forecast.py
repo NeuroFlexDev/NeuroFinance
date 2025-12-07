@@ -17,8 +17,13 @@ except Exception:  # noqa: BLE001
     HAS_STATSMODELS = False
 
 
-def _collect_daily(db: Session) -> Tuple[List[Transaction], Dict[str, float], Dict[str, float]]:
-    rows: List[Transaction] = db.query(Transaction).order_by(Transaction.date.asc()).all()
+def _collect_daily(db: Session, user_id: int) -> Tuple[List[Transaction], Dict[str, float], Dict[str, float]]:
+    rows: List[Transaction] = (
+        db.query(Transaction)
+        .filter(Transaction.user_id == user_id)
+        .order_by(Transaction.date.asc())
+        .all()
+    )
     daily_net: Dict[str, float] = {}
     history_by_day: Dict[str, float] = {}
 
@@ -37,6 +42,7 @@ def moving_average_forecast(
     db: Session,
     horizon: int = 30,
     start_at: Optional[date] = None,
+    user_id: Optional[int] = None,
 ) -> Tuple[List[ForecastPoint], List[ForecastPoint]]:
     """
     Простая, но устойчиво работающая модель:
@@ -44,7 +50,9 @@ def moving_average_forecast(
     - прогнозируем средним за последние 14 дней, доверительный интервал по std
     - наращиваем от последнего баланса.
     """
-    rows, daily, history_by_day = _collect_daily(db)
+    if user_id is None:
+        return [], []
+    rows, daily, history_by_day = _collect_daily(db, user_id)
     if not rows or not daily:
         return [], []
 
@@ -122,10 +130,13 @@ def arima_forecast(
     horizon: int = 30,
     order=(1, 0, 1),
     start_at: Optional[date] = None,
+    user_id: Optional[int] = None,
 ) -> Tuple[List[ForecastPoint], List[ForecastPoint]]:
     if not HAS_STATSMODELS:
-        return moving_average_forecast(db, horizon)
-    rows, daily, history_by_day = _collect_daily(db)
+        return moving_average_forecast(db, horizon, start_at=start_at, user_id=user_id)
+    if user_id is None:
+        return [], []
+    rows, daily, history_by_day = _collect_daily(db, user_id)
     if not rows or not daily:
         return [], []
 
@@ -155,7 +166,7 @@ def arima_forecast(
         forecast_points = _accumulate_balance(last_date, last_balance, mean, conf)
     except Exception:
         # fallback если ARIMA не сошлась
-        return moving_average_forecast(db, horizon)
+        return moving_average_forecast(db, horizon, start_at=start_at, user_id=user_id)
 
     return history, forecast_points
 
@@ -166,10 +177,13 @@ def sarima_forecast(
     order=(1, 0, 1),
     seasonal_order=(0, 1, 1, 7),
     start_at: Optional[date] = None,
+    user_id: Optional[int] = None,
 ) -> Tuple[List[ForecastPoint], List[ForecastPoint]]:
     if not HAS_STATSMODELS:
-        return moving_average_forecast(db, horizon)
-    rows, daily, history_by_day = _collect_daily(db)
+        return moving_average_forecast(db, horizon, start_at=start_at, user_id=user_id)
+    if user_id is None:
+        return [], []
+    rows, daily, history_by_day = _collect_daily(db, user_id)
     if not rows or not daily:
         return [], []
 
@@ -198,7 +212,7 @@ def sarima_forecast(
         conf = fc.conf_int(alpha=0.1)
         forecast_points = _accumulate_balance(last_date, last_balance, mean, conf)
     except Exception:
-        return moving_average_forecast(db, horizon)
+        return moving_average_forecast(db, horizon, start_at=start_at, user_id=user_id)
 
     return history, forecast_points
 
@@ -208,6 +222,7 @@ def generate_forecast(
     db: Session,
     horizon: int = 30,
     start_at: Optional[date] = None,
+    user_id: Optional[int] = None,
 ) -> Tuple[List[ForecastPoint], List[ForecastPoint]]:
     """
     Dispatcher for forecast models:
@@ -217,13 +232,13 @@ def generate_forecast(
     """
     model_key = (model or "").lower()
     if model_key in ["moving_average", "ma", "baseline"]:
-        return moving_average_forecast(db, horizon, start_at=start_at)
+        return moving_average_forecast(db, horizon, start_at=start_at, user_id=user_id)
     if model_key in ["arima"]:
-        return arima_forecast(db, horizon, start_at=start_at)
+        return arima_forecast(db, horizon, start_at=start_at, user_id=user_id)
     if model_key in ["sarima", "seasonal_arima", "sarimax"]:
-        return sarima_forecast(db, horizon, start_at=start_at)
+        return sarima_forecast(db, horizon, start_at=start_at, user_id=user_id)
     if model_key in ["sarima_monthly", "sarima_month", "sarimax_monthly"]:
         # сезонность ~30 дней для месячных паттернов
-        return sarima_forecast(db, horizon, start_at=start_at, seasonal_order=(0, 1, 1, 30))
+        return sarima_forecast(db, horizon, start_at=start_at, seasonal_order=(0, 1, 1, 30), user_id=user_id)
     # Fallback to moving average if unknown model requested
-    return moving_average_forecast(db, horizon, start_at=start_at)
+    return moving_average_forecast(db, horizon, start_at=start_at, user_id=user_id)

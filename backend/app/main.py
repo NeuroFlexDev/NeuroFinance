@@ -1,5 +1,7 @@
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import inspect, text
+from sqlalchemy.exc import SQLAlchemyError
 
 from .core.database import Base, engine
 from .core.auth import verify_basic
@@ -36,6 +38,15 @@ def startup() -> None:
     from .models import rules, transaction, user  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
+    try:
+        inspector = inspect(engine)
+        columns = {col["name"] for col in inspector.get_columns("transactions")}
+        if "user_id" not in columns:
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE transactions ADD COLUMN user_id INTEGER"))
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_transactions_user_id ON transactions (user_id)"))
+    except SQLAlchemyError:
+        pass
 
 
 @app.get("/health")

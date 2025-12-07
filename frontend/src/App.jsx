@@ -7,6 +7,21 @@ import AnalyticsPage from "./pages/AnalyticsPage";
 import ForecastPage from "./pages/ForecastPage";
 import RnDPage from "./pages/RnDPage";
 import brandLogo from "./assets/centerinvest-logo.svg";
+import {
+  FiAlertCircle,
+  FiAlertTriangle,
+  FiBell,
+  FiCheckCircle,
+  FiEye,
+  FiEyeOff,
+  FiInfo,
+  FiLock,
+  FiLogIn,
+  FiLogOut,
+  FiUser,
+  FiUserPlus,
+  FiX,
+} from "react-icons/fi";
 
 const tabs = ["Транзакции", "Аналитика", "Прогноз", "R&D"];
 
@@ -30,10 +45,31 @@ export default function App() {
   const [forecast, setForecast] = useState([]);
   const [alerts, setAlerts] = useState([]);
   const [showAlerts, setShowAlerts] = useState(false);
+  const [showHiddenAlerts, setShowHiddenAlerts] = useState(false);
+  const [hiddenAlerts, setHiddenAlerts] = useState(() => {
+    try {
+      const stored = localStorage.getItem("hidden_alert_keys");
+      return stored ? JSON.parse(stored) : [];
+    } catch {
+      return [];
+    }
+  });
   const [authToken, setAuth] = useState(localStorage.getItem("auth_basic") || "");
   const [authUser, setAuthUser] = useState(localStorage.getItem("auth_user") || "");
   const [authError, setAuthError] = useState("");
   const [authLoading, setAuthLoading] = useState(false);
+  const severityIcon = (severity) => {
+    switch (severity) {
+      case "high":
+        return <FiAlertTriangle className="badge-icon" />;
+      case "medium":
+        return <FiAlertCircle className="badge-icon" />;
+      case "success":
+        return <FiCheckCircle className="badge-icon" />;
+      default:
+        return <FiInfo className="badge-icon" />;
+    }
+  };
 
   const handleLogin = async (user, pass) => {
     setAuthLoading(true);
@@ -181,13 +217,15 @@ export default function App() {
     }));
   };
 
-  const handleImport = async (file) => {
-    if (!file) return;
+  const handleImport = async (file, mode = "csv") => {
+    if (!file) return null;
     try {
-      await api.importTransactions(file);
+      const res = await api.importTransactions(file, mode);
       await load(query);
+      return res;
     } catch (e) {
       console.warn("Импорт не удался", e);
+      throw e;
     }
   };
 
@@ -206,6 +244,14 @@ export default function App() {
       console.warn("Экспорт не удался", e);
     }
   };
+
+  useEffect(() => {
+    localStorage.setItem("hidden_alert_keys", JSON.stringify(hiddenAlerts));
+  }, [hiddenAlerts]);
+
+  const alertKey = (alert) => `${alert.title}|${alert.detail}`;
+  const visibleAlerts = (alerts || []).filter((a) => !hiddenAlerts.includes(alertKey(a)));
+  const panelAlerts = showHiddenAlerts ? alerts : visibleAlerts;
 
   return (
     <div className="app">
@@ -250,12 +296,15 @@ export default function App() {
             onClick={() => setShowAlerts((v) => !v)}
             title="Уведомления"
           >
-            🔔
-            {alerts?.length ? <span className="badge-dot" /> : null}
+            <FiBell className="btn-icon" />
+            {visibleAlerts?.length ? <span className="badge-dot" /> : null}
           </button>
           <div className="user-chip">
             <span className="muted">{authUser || "Пользователь"}</span>
-            <button onClick={handleLogout}>Выйти</button>
+            <button onClick={handleLogout}>
+              <FiLogOut className="btn-icon" />
+              Выйти
+            </button>
           </div>
         </nav>
       </header>
@@ -279,21 +328,60 @@ export default function App() {
 
       {showAlerts && (
         <div className="toast-panel">
-          <div className="toast-header">
-            <strong>Оповещения</strong>
-            <button onClick={() => setShowAlerts(false)}>×</button>
-          </div>
-          <div className="toast-list">
-            {alerts?.length &&
-              alerts.map((a, idx) => (
-                <div key={idx} className="toast-item">
-                  <span className={`badge ${a.severity}`}>{a.severity}</span>
-                  <div>
-                    <div className="alert-title">{a.title}</div>
-                    <div className="alert-detail">{a.detail}</div>
-                  </div>
+              <div className="toast-header">
+                <strong>Оповещения</strong>
+                <div className="toast-controls">
+                  <button className="link" onClick={() => setShowHiddenAlerts((v) => !v)}>
+                    {showHiddenAlerts ? (
+                      <>
+                        <FiEyeOff className="btn-icon" />
+                        Показать активные
+                      </>
+                    ) : (
+                      <>
+                        <FiEye className="btn-icon" />
+                        Показать скрытые
+                      </>
+                    )}
+                  </button>
+                  <button className="link" onClick={() => setShowAlerts(false)} title="Закрыть">
+                    <FiX />
+                  </button>
                 </div>
-              ))}
+              </div>
+          <div className="toast-list">
+            {panelAlerts?.length ? (
+              panelAlerts.map((a, idx) => {
+                const key = alertKey(a);
+                const isHidden = hiddenAlerts.includes(key);
+                return (
+                  <div key={key || idx} className="toast-item">
+                    <span className={`badge ${a.severity}`}>
+                      {severityIcon(a.severity)}
+                      {a.severity}
+                    </span>
+                    <div>
+                      <div className="alert-title">{a.title}</div>
+                      <div className="alert-detail">{a.detail}</div>
+                      <button
+                        className="link"
+                        onClick={() => {
+                          if (isHidden) {
+                            setHiddenAlerts((prev) => prev.filter((k) => k !== key));
+                          } else {
+                            setHiddenAlerts((prev) => (prev.includes(key) ? prev : [...prev, key]));
+                          }
+                        }}
+                      >
+                        {isHidden ? "Вернуть" : "Скрыть"}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            ) : (
+              <div className="toast-empty muted">Нет {showHiddenAlerts ? "скрытых" : "активных"} уведомлений</div>
+            )}
           </div>
         </div>
       )}
@@ -329,19 +417,35 @@ function LoginForm({ onSubmit, error, setError, authLoading }) {
   return (
     <form className="login-form" onSubmit={handleSubmit}>
       <label>
-        Логин
+        <span className="label-inline">
+          <FiUser className="icon-inline" />
+          Логин
+        </span>
         <input value={user} onChange={(e) => setUser(e.target.value)} />
         {errors.user && <small className="input-error">{errors.user}</small>}
       </label>
       <label>
-        Пароль
+        <span className="label-inline">
+          <FiLock className="icon-inline" />
+          Пароль
+        </span>
         <input type="password" value={pass} onChange={(e) => setPass(e.target.value)} />
         {errors.pass && <small className="input-error">{errors.pass}</small>}
       </label>
       {error && <div className="muted" style={{ color: "#f87957" }}>{error}</div>}
       <div className="auth-actions">
         <button className="secondary" type="button" onClick={() => setIsRegister((v) => !v)}>
-          {isRegister ? "Есть аккаунт" : "Регистрация"}
+          {isRegister ? (
+            <>
+              <FiLogIn className="btn-icon" />
+              Есть аккаунт
+            </>
+          ) : (
+            <>
+              <FiUserPlus className="btn-icon" />
+              Регистрация
+            </>
+          )}
         </button>
         <button
           className="primary"
@@ -368,7 +472,17 @@ function LoginForm({ onSubmit, error, setError, authLoading }) {
             }
           }}
         >
-          {isRegister ? "Зарегистрироваться" : "Войти"}
+          {isRegister ? (
+            <>
+              <FiUserPlus className="btn-icon" />
+              Зарегистрироваться
+            </>
+          ) : (
+            <>
+              <FiLogIn className="btn-icon" />
+              Войти
+            </>
+          )}
         </button>
       </div>
       {info && <div className="muted">{info}</div>}

@@ -3,36 +3,60 @@ import csv
 import random
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
-from sqlalchemy import func
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from ..core.auth import verify_basic
 from ..core.database import get_db
 from ..models.transaction import Transaction
+from ..models.user import User
 from ..schemas.pagination import Page
 from ..schemas.transaction import LabelRequest, TransactionOut
-from ..services import ingest, ml_client
+from ..services import ingest, ml_client, statement_parser
 
 router = APIRouter()
 
 
 class PredictRequest(BaseModel):
-    model: Optional[str] = "catboost"
+    model: Optional[str] = None
     config: Optional[dict] = None
 
 
 @router.post("/import")
-async def import_transactions(file: UploadFile = File(...), db: Session = Depends(get_db)) -> dict:
+async def import_transactions(
+    file: UploadFile = File(...),
+    file_type: Optional[str] = Form(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(verify_basic),
+) -> dict:
     content = await file.read()
     if not content:
         raise HTTPException(status_code=400, detail="Empty file")
+
+    filename = (file.filename or "").lower()
+    kind = (file_type or file.content_type or "").lower()
+    is_pdf = filename.endswith(".pdf") or "pdf" in kind
+
+    if is_pdf:
+        try:
+            records = statement_parser.parse_pdf_bytes(content)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=f"Ошибка разбора PDF: {e}") from e
+        csv_bytes = statement_parser.records_to_csv_bytes(records)
+        summary = statement_parser.summarize_records(records)
+        try:
+            count, ids = ingest.ingest_csv(csv_bytes, db, user_id=current_user.id)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e)) from e
+        return {"imported": count, "ids": ids, "mode": "pdf", "summary": summary}
+
     try:
-        count, ids = ingest.ingest_csv(content, db)
+        count, ids = ingest.ingest_csv(content, db, user_id=current_user.id)
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
-    return {"imported": count, "ids": ids}
+    return {"imported": count, "ids": ids, "mode": "csv"}
 
 
 @router.get("", response_model=Page[TransactionOut])
@@ -45,8 +69,9 @@ def list_transactions(
     sort_by: Optional[str] = "date",
     sort_dir: Optional[str] = "desc",
     db: Session = Depends(get_db),
+    current_user: User = Depends(verify_basic),
 ) -> Page[TransactionOut]:
-    query = db.query(Transaction)
+    query = db.query(Transaction).filter(Transaction.user_id == current_user.id)
     if needs_review is not None:
         query = query.filter(Transaction.needs_review == needs_review)
     if category:
@@ -76,19 +101,44 @@ def list_transactions(
 
 
 @router.get("/categories")
-def list_categories(db: Session = Depends(get_db)) -> dict:
-    rows = db.query(Transaction.category).filter(Transaction.category.isnot(None)).distinct().all()
+def list_categories(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(verify_basic),
+) -> dict:
+    rows = (
+        db.query(Transaction.category)
+        .filter(Transaction.user_id == current_user.id, Transaction.category.isnot(None))
+        .distinct()
+        .all()
+    )
     categories = sorted({r[0] for r in rows if r[0]})
     return {"categories": categories}
 
 
+@router.get("/models")
+def list_prediction_models(
+    current_user: User = Depends(verify_basic),
+):
+    models = ml_client.list_models()
+    if not models:
+        raise HTTPException(status_code=500, detail="Нет доступных моделей классификации")
+    return {"models": models, "default": ml_client.get_default_model_id()}
+
+
 @router.post("/categorize/batch")
-def categorize_batch(payload: PredictRequest, db: Session = Depends(get_db)) -> dict:
-    rows: List[Transaction] = db.query(Transaction).all()
+def categorize_batch(
+    payload: PredictRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(verify_basic),
+) -> dict:
+    rows: List[Transaction] = db.query(Transaction).filter(Transaction.user_id == current_user.id).all()
     cfg = payload.config or {}
     threshold = float(cfg.get("threshold", 0.5))
-    model = payload.model or "catboost"
-    predictions = ml_client.predict_batch(rows, model=model, threshold=threshold)
+    model_id = payload.model or ml_client.get_default_model_id()
+    try:
+        predictions = ml_client.predict_batch(rows, model=model_id, threshold=threshold)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     for tx, pred in zip(rows, predictions):
         tx.predicted_category = pred["category"]
         tx.confidence = pred["confidence"]
@@ -96,12 +146,20 @@ def categorize_batch(payload: PredictRequest, db: Session = Depends(get_db)) -> 
     db.commit()
     avg_conf = sum(p.get("confidence", 0) or 0 for p in predictions) / max(len(predictions), 1)
     needs_review = sum(1 for p in predictions if p.get("needs_review"))
-    return {"processed": len(rows), "avg_confidence": avg_conf, "needs_review": needs_review}
+    return {
+        "processed": len(rows),
+        "avg_confidence": avg_conf,
+        "needs_review": needs_review,
+        "model": model_id,
+    }
 
 
 @router.post("/categorize/clear")
-def clear_predictions(db: Session = Depends(get_db)) -> dict:
-    rows: List[Transaction] = db.query(Transaction).all()
+def clear_predictions(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(verify_basic),
+) -> dict:
+    rows: List[Transaction] = db.query(Transaction).filter(Transaction.user_id == current_user.id).all()
     for tx in rows:
         tx.predicted_category = None
         tx.confidence = None
@@ -111,15 +169,27 @@ def clear_predictions(db: Session = Depends(get_db)) -> dict:
 
 
 @router.delete("")
-def delete_all(db: Session = Depends(get_db)) -> dict:
-    deleted = db.query(Transaction).delete()
+def delete_all(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(verify_basic),
+) -> dict:
+    deleted = db.query(Transaction).filter(Transaction.user_id == current_user.id).delete()
     db.commit()
     return {"deleted": deleted}
 
 
 @router.post("/{transaction_id}/label")
-def label_transaction(transaction_id: int, payload: LabelRequest, db: Session = Depends(get_db)) -> dict:
-    tx = db.query(Transaction).filter(Transaction.id == transaction_id).first()
+def label_transaction(
+    transaction_id: int,
+    payload: LabelRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(verify_basic),
+) -> dict:
+    tx = (
+        db.query(Transaction)
+        .filter(Transaction.id == transaction_id, Transaction.user_id == current_user.id)
+        .first()
+    )
     if not tx:
         raise HTTPException(status_code=404, detail="Transaction not found")
     tx.category = payload.category
@@ -134,8 +204,9 @@ def export_transactions(
     category: Optional[str] = None,
     search: Optional[str] = None,
     db: Session = Depends(get_db),
+    current_user: User = Depends(verify_basic),
 ):
-    query = db.query(Transaction)
+    query = db.query(Transaction).filter(Transaction.user_id == current_user.id)
     if needs_review is not None:
         query = query.filter(Transaction.needs_review == needs_review)
     if category:
@@ -176,10 +247,11 @@ def export_transactions(
 def export_split(
     part: str,
     db: Session = Depends(get_db),
+    current_user: User = Depends(verify_basic),
 ):
     if part not in {"train", "test"}:
         raise HTTPException(status_code=400, detail="part must be 'train' or 'test'")
-    rows = db.query(Transaction).all()
+    rows = db.query(Transaction).filter(Transaction.user_id == current_user.id).all()
     data = [
         {
             "Date": tx.date.isoformat() if tx.date else "",

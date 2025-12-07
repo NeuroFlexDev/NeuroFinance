@@ -4,7 +4,9 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
+from ..core.auth import verify_basic
 from ..core.database import get_db
+from ..models.user import User
 from ..schemas.forecast import ForecastBundle, ForecastPoint, ForecastResponse
 from ..services.forecast import generate_forecast
 
@@ -17,10 +19,11 @@ def forecast(
     models: List[str] = Query(default=["moving_average"]),
     start_date: Optional[date] = Query(default=None, description="Дата начала прогноза"),
     db: Session = Depends(get_db),
+    current_user: User = Depends(verify_basic),
 ) -> ForecastResponse:
     bundles: List[ForecastBundle] = []
     for m in models:
-        history, forecast_points = generate_forecast(m, db, horizon, start_at=start_date)
+        history, forecast_points = generate_forecast(m, db, horizon, start_at=start_date, user_id=current_user.id)
         bundles.append(
             ForecastBundle(
                 model=m,

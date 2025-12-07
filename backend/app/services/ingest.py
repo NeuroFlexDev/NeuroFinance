@@ -28,7 +28,7 @@ def parse_float(value: str) -> float | None:
         return None
 
 
-def ingest_csv(content: bytes, db: Session) -> Tuple[int, List[int]]:
+def ingest_csv(content: bytes, db: Session, *, user_id: int) -> Tuple[int, List[int]]:
     """
     Parse CSV content and insert transactions. Returns count and inserted ids.
     """
@@ -58,6 +58,7 @@ def ingest_csv(content: bytes, db: Session) -> Tuple[int, List[int]]:
                 deposit=parse_float(row.get(deposit_key)) if deposit_key else None,
                 balance=parse_float(row.get(balance_key)) if balance_key else None,
                 description=row.get(descr_key) if descr_key else None,
+                user_id=user_id,
             )
             db.add(tx)
             db.flush()

@@ -27,17 +27,27 @@ def verify_password(password: str, stored: str) -> bool:
     return hmac.compare_digest(check, digest)
 
 
-def verify_basic(credentials: HTTPBasicCredentials = Depends(security), db: Session = Depends(get_db)) -> str:
+def _get_or_create_env_user(db: Session, username: str, password: str) -> User:
+    user = db.query(User).filter(User.username == username).first()
+    if user:
+        return user
+    hashed = hash_password(password)
+    user = User(username=username, password_hash=hashed)
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def verify_basic(credentials: HTTPBasicCredentials = Depends(security), db: Session = Depends(get_db)) -> User:
     # fallback to env user if no DB users
     env_user = os.getenv("APP_USER", "admin")
     env_pass = os.getenv("APP_PASSWORD", "admin")
     user = db.query(User).filter(User.username == credentials.username).first()
-    if user:
-        if verify_password(credentials.password, user.password_hash):
-            return credentials.username
-    else:
-        if secrets.compare_digest(credentials.username, env_user) and secrets.compare_digest(credentials.password, env_pass):
-            return credentials.username
+    if user and verify_password(credentials.password, user.password_hash):
+        return user
+    if secrets.compare_digest(credentials.username, env_user) and secrets.compare_digest(credentials.password, env_pass):
+        return _get_or_create_env_user(db, env_user, env_pass)
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Unauthorized",

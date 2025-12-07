@@ -10,3 +10,4 @@ statsmodels==0.14.1
 imbalanced-learn
 catboost
 lightgbm
+pdfplumber
