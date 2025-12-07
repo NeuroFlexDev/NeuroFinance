@@ -1,34 +1,80 @@
-# NeuroFlex Personal Finance Intelligence
+# NeuroFlex Финансы — интеллектуальная платформа личных финансов
 
-Skeleton for the personal finance intelligence system: transaction categorization, forecasting, recommendations, and demo UI. Aligns with the provided SOTA requirements (rules + ML variants, human-in-the-loop, API, UI, infra).
+Платформа сочетает автоматическую категоризацию транзакций, прогнозирование баланса, витрину аналитики и систему уведомлений. Архитектура соответствует SOTA‑требованиям кейса: гибрид правил+ML, несколько готовых моделей клаcсификации, human‑in‑the‑loop, живой UI, PDF/CSV импорт и docker‑стек для быстрого запуска.
 
-## Repository Layout
-- `backend/` – FastAPI service (ingest, categorize, forecast, recommendations, alerts), Postgres schemas, swagger.
-- `frontend/` – React/Vite (transactions feed with inline edits, analytics, forecasts, alerts).
-- `ml/` – Training/eval/inference pipelines for 4 switchable classifiers + forecasting baselines.
-- `infra/` – docker-compose for API + DB + frontend; seeds and local stacking.
-- `docs/` – specs, experiment notes, API contracts, evaluation reports.
-- `artifacts/` – saved models, metrics, and experiment configs (gitignored later).
+## Структура репозитория
+- `backend/` — FastAPI, Postgres, аутентификация, роуты (транзакции, аналитика, прогноз, уведомления), загрузка PDF/CSV.
+- `frontend/` — React/Vite интерфейс: логин, поток транзакций с inline‑правкой, дашборд‑мозаика, прогноз, R&D страница, виджет алертов.
+- `ml/` — пайплайны обучения/оценки/инференса (CatBoost, LightGBM и др.), эксперименты, скрипты генерации артефактов.
+- `infra/` — docker-compose (API + фронт + Postgres), настройки Nginx, seed‑файлы.
+- `docs/` — тех.задание, отчёты по экспериментам, гипотезы, R&D материалы.
+- `artifacts/` — сохранённые модели, registry, метрики, логи, конвертированные CSV из PDF (gitkeep).
+- `scripts/` — утилиты: загрузка датасета в БД (`load_ci_data.py`), конвертация банковских выписок (`convert_statements.py`).
 
-## Immediate Next Steps
-1) Write detailed specs in `docs/tech_spec.md` (data audit, splits, models, evaluation, human-in-loop, production plan).
-2) Scaffold FastAPI app (`backend/app/main.py`) with endpoints from contract; define SQL models and migrations.
-3) Scaffold ML pipelines in `ml/` with config-driven runner covering baselines + SOTA variants; include evaluation notebook/report.
-4) Scaffold frontend pages (transactions, analytics, forecast, alerts) with mock API wiring.
-5) Add docker-compose with Postgres + API + frontend; add seed CSV and import flow.
+## Ключевой функционал
+- **Аутентификация** — регистрация/логин (Basic, валидаторы, приветственный тост), пользователь видит только свои транзакции.
+- **Импорт**: 
+  * CSV → прямая загрузка в `/transactions/import`; 
+  * PDF → `statement_parser` извлекает операции, конвертирует в целевой формат и затем загружает в БД; всплывающее окно со статистикой импорта.
+- **Категоризация** — список обученных моделей (CatBoost standard / cost‑sensitive, LightGBM); UI показывает описание, дефолтный порог, метрики; батч‑предсказание (`/transactions/categorize/batch`) + очистка.
+- **Human-in-the-loop** — таблица транзакций с фильтрами/поиском, ручная правка категорий (иконки, кнопка «Сохранить» на одной линии), подсветка строк `needs_review`.
+- **Аналитика** — мозаичный dashboard с drag&drop и скрытием плиток; KPI, прогнозные срезы, визуал подушки (лоза), обязательные платежи, рекомендации, история баланса, месячный поток. Плитки адаптируются по контенту.
+- **Прогноз** — интерактивная страница: даты начала/конца, выбор модели (moving average, ARIMA и др.), график с CI, таблица, сводка горизонта.
+- **Оповещения** — виджет, который подтягивает `/alerts/feed`; можно скрывать алерты (сохранение в localStorage, опциональный просмотр скрытых).
+- **R&D** — страница с отчётами/графиками (metrics, confusion, calibration, SHAP), ссылками на трейн/тест, описанием гипотез.
 
-## Current Scaffold
-- Backend FastAPI app with routers for transactions (CSV import, batch categorize, label), analytics, forecast, alerts; SQLAlchemy models and simple auto-create tables (`backend/app/`). Replace auto-create with Alembic in prod.
-- ML runner with working baseline TF-IDF + LogisticRegression training/eval/persistence; configs for CatBoost, transformer, embedding kNN, LLM-distill, forecast baseline (`ml/pipeline.py`, `ml/configs/`). `ml/requirements.txt` lists deps.
-- Frontend Vite/React wired to live API with fallback mocks; pages show analytics bars and forecast line chart (`frontend/src/`).
-- Docker Compose wiring for Postgres + backend + frontend (`infra/docker-compose.yml`), seed CSV at `infra/seeds/transactions.csv`, and backend `.env.example`.
+## ML: обучение и артефакты
+1. Установить зависимости: `cd ml && pip install -r requirements.txt`.
+2. Сгенерировать модели и registry:
+   ```bash
+   PYENV_VERSION=3.11.9 pyenv exec python ml/train_model_variants.py
+   ```
+   Скрипт создаёт `artifacts/models/*.pkl` + `registry.json`, где хранятся ID, описания и метрики (accuracy, macro-F1).
+3. Дополнительные эксперименты/метрики:
+   - cost-sensitive поиск α — `PYENV_VERSION=3.11.9 pyenv exec python ml/cost_sensitive_experiments.py`.
+   - другие сценарии — см. файлы в `ml/*experiments.py` и отчёты в `docs/`.
 
-## Run (dev, stubbed)
-- Backend: `cd backend && uvicorn app.main:app --reload`
-- Frontend: `cd frontend && npm install && npm run dev`
-- Compose (placeholder images): `cd infra && docker-compose up --build`
+## Backend (dev)
+```bash
+cd backend
+pip install -r requirements.txt
+cp .env.example .env       # указать DATABASE_URL, BASIC_AUTH_* и т.д.
+uvicorn app.main:app --reload
+```
+API включает:
+- `POST /transactions/import` (CSV/PDF)
+- `GET /transactions`, `POST /transactions/{id}/label`, `POST /transactions/categorize/batch`, `POST /transactions/categorize/clear`, `GET /transactions/models`
+- `GET /analytics/categories`
+- `GET /forecast`
+- `GET /alerts/feed`
+- `POST /auth/register`, `POST /auth/login` (Basic)
 
-## Minimal Usage Targets
-- Import CSV → auto-categorize (rules + ML) → allow manual fixes → persist corrections for retrain/personal rules.
-- Dashboard: spend/income breakdown, limits, alerts for over-spend and low cushion.
-- Forecast: 7/14/30d cash and expense projections with MAE/MAPE reporting.
+## Frontend (dev)
+```bash
+cd frontend
+npm install
+VITE_API_URL=http://localhost:8000 npm run dev
+```
+Основные страницы: логин, транзакции, аналитика (мозаика), прогноз, R&D. Поддержаны адаптив и фирменный стиль Центр‑Инвест.
+
+## Docker / Infra
+```bash
+cd infra
+docker compose up --build
+```
+Состав: `frontend` (Vite, порт 5173), `backend` (FastAPI 8000), `db` (Postgres 15). В `infra/seeds/transactions.csv` лежит seed; скрипт `scripts/load_ci_data.py` заполняет базу. Для продовых развёртываний добавлены инструкции по Nginx/SSL (см. docs+deploy.sh).
+
+## Типичный user flow
+1. Регистрация/логин.
+2. Импорт выписки (CSV или PDF) → подтверждение статистики.
+3. Просмотр таблицы транзакций → автоматическая категоризация выбранной моделью → ручные корректировки.
+4. Аналитика: настройка фильтров/периода, изучение KPI, рекомендаций и прогноза.
+5. Прогноз: выбор модели/дат, получение сценария баланса и CI.
+6. Оповещения: просмотр, скрытие, повторное открытие скрытых.
+
+## Дополнительно
+- `docs/tech_spec.md` — актуальное ТЗ и архитектурные решения.
+- `docs/experiment_report.md`, `docs/imbalance_report.md`, `docs/hypotheses_report.md` — все гипотезы и результаты (CatBoost, LightGBM, imbalance, group split, т.д.).
+- `scripts/convert_statements.py` — универсальный конвертер банковских выписок в целевой CSV (используется как на сервере, так и локально).
+
+Платформа готова к демо: один импорт → автокатегоризация → правки → аналитика → прогноз → уведомления. Для продакшена остаётся подключить Alembic, покрыть больше сценариев тестами и запустить CI/CD.
