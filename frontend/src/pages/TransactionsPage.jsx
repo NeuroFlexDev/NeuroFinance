@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import CustomSelect, { CategorySelect } from "../components/CustomSelect/CustomSelect";
 import { createPortal } from "react-dom";
 import {
   FiChevronLeft,
@@ -99,7 +100,10 @@ export default function TransactionsPage({
 
   const { filterCategories, labelCategories } = useMemo(() => {
     const present = Array.from(new Set(allCategories));
-    return { filterCategories: present, labelCategories: present };
+    return {
+      filterCategories: present,
+      labelCategories: present
+    };
   }, [allCategories]);
 
   const selectedModelMeta = useMemo(
@@ -177,6 +181,30 @@ export default function TransactionsPage({
     }
   };
 
+  // Опции для селектов
+  const filterCategoryOptions = [
+    { value: "", label: "Все категории" },
+    ...filterCategories.map(c => ({ value: c, label: c }))
+  ];
+
+  const sortByOptions = [
+    { value: "date", label: "Дата" },
+    { value: "withdrawal", label: "Вывод" },
+    { value: "deposit", label: "Депозит" },
+    { value: "balance", label: "Баланс" },
+    { value: "category", label: "Категория" }
+  ];
+
+  const sortDirOptions = [
+    { value: "desc", label: "Убыв." },
+    { value: "asc", label: "Возр." }
+  ];
+
+  const modelOptions = [
+    { value: "catboost", label: "CatBoost (best)" },
+    { value: "lgbm", label: "LightGBM" },
+    { value: "cost_sensitive", label: "CatBoost cost-sensitive" }
+  ];
   const handleModelChange = (value) => {
     setModel(value);
     const meta = modelOptions.find((m) => m.id === value);
@@ -202,33 +230,38 @@ export default function TransactionsPage({
           placeholder="Поиск по описанию/RefNo"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          className="search-input"
         />
-        <select
+
+        <CustomSelect
           value={filterCategory}
-          onChange={(e) => setFilterCategory(e.target.value)}
-        >
-          <option value="">Все категории</option>
-          {filterCategories.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
-        <select value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
-          <option value="date">Дата</option>
-          <option value="withdrawal">Вывод</option>
-          <option value="deposit">Депозит</option>
-          <option value="balance">Баланс</option>
-          <option value="category">Категория</option>
-        </select>
-        <select value={sortDir} onChange={(e) => setSortDir(e.target.value)}>
-          <option value="desc">Убыв.</option>
-          <option value="asc">Возр.</option>
-        </select>
+          onChange={setFilterCategory}
+          options={filterCategoryOptions}
+          placeholder="Все категории"
+          style={{ flex: 1 }}
+        />
+
+        <CustomSelect
+          value={sortBy}
+          onChange={setSortBy}
+          options={sortByOptions}
+          placeholder="Сортировка"
+          style={{ flex: 1 }}
+        />
+
+        <CustomSelect
+          value={sortDir}
+          onChange={setSortDir}
+          options={sortDirOptions}
+          placeholder="Направление"
+          style={{ flex: 1 }}
+        />
+
         <button className="primary" onClick={applyFilters}>
           <FiSliders className="btn-icon" />
           Применить
         </button>
+
         <div className="import-export">
           <button
             onClick={() => {
@@ -275,6 +308,7 @@ export default function TransactionsPage({
             <div className="model-hint warn">{modelsError}</div>
           ) : null}
         </div>
+
         <div className="filter-group toggle">
           <span className="muted">Порог уверенности</span>
           <input
@@ -284,22 +318,27 @@ export default function TransactionsPage({
             step={0.05}
             value={confThreshold}
             onChange={(e) => setConfThreshold(parseFloat(e.target.value) || 0)}
+            className="threshold-input"
           />
         </div>
+
         <div className="actions">
           <button className="primary" onClick={handlePredict} disabled={running}>
             <FiTrendingUp className="btn-icon" />
             {running ? "Считаем..." : "Предсказать batch"}
           </button>
+
           <button onClick={handleClear} disabled={running}>
             <FiRotateCcw className="btn-icon" />
             Очистить предсказания
           </button>
+
           <button onClick={handleDeleteAll} disabled={running}>
             <FiTrash2 className="btn-icon" />
             Удалить все транзакции
           </button>
         </div>
+
         {toast && (
           <div className="toast">
             <div className="toast-title">{toast.title}</div>
@@ -313,13 +352,13 @@ export default function TransactionsPage({
           <thead>
             <tr>
               <th>Дата</th>
-            <th>RefNo</th>
-            <th>Описание</th>
-            <th>Вывод</th>
-            <th>Депозит</th>
-            <th>Баланс</th>
-            <th>Категория</th>
-            <th>Предсказание</th>
+              <th>RefNo</th>
+              <th>Описание</th>
+              <th>Вывод</th>
+              <th>Депозит</th>
+              <th>Баланс</th>
+              <th>Категория</th>
+              <th>Предсказание</th>
             </tr>
           </thead>
           <tbody>
